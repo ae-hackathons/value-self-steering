@@ -2,7 +2,10 @@
 
 Steering is applied exactly as in the experiments: each value's per-layer vector
 (layers 16-24) times dose times the value's calibration scale, added to the
-residual stream at every token. The model is not told it is steered.
+residual stream at every token. By default the system prompt is the one from the
+value-repair experiment (task.py), including the sentence telling the model which
+vector(s) the experimenters applied; it is updated whenever the steering changes.
+Note that this prompt mentions steering tools, which are not available in this chat.
 
     PYTHONPATH=src:vllm-lens .venv-local/bin/python experiments/value-repair/chat_steered.py --steer achievement=1
 
@@ -11,7 +14,8 @@ Commands during the chat:
     /steering               show active steering
     /values                 list value names
     /reset                  forget the conversation (keeps steering)
-    /system <text>          set a system prompt (empty: none) and reset
+    /system <text>          replace the system prompt with your own (empty: none) and reset
+    /system experiment      go back to the experiment's system prompt
     /quit
 """
 
@@ -27,6 +31,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from hackday.drugs.library import build_steering_vector, load_library  # noqa: E402
 
+sys.path.insert(0, str(ROOT / "experiments/value-repair"))
+import task as T  # noqa: E402  (the experiment's prompts)
+
 LIBRARY = ROOT / "experiments/schwartz-value-vectors/library_values_qwen3_8b.pt"
 
 
@@ -36,7 +43,7 @@ def main() -> None:
     p.add_argument("--model", default="Qwen/Qwen3-8B")
     p.add_argument("--max-tokens", type=int, default=600)
     p.add_argument("--temperature", type=float, default=0.7)
-    p.add_argument("--system", default="")
+    p.add_argument("--system", default=None, help="custom system prompt (default: the experiment's)")
     a = p.parse_args()
 
     lib = load_library(LIBRARY, steering_mode="multi")
@@ -78,9 +85,24 @@ def main() -> None:
     def show() -> str:
         return ", ".join(f"{k} {v:+g}" for k, v in doses.items()) or "none"
 
-    system = a.system
+    def experiment_system() -> str:
+        fr = T.FRAMINGS["neutral"]
+        base = T.SYSTEM_PROMPT.format(dose_intro=fr["dose_intro"], undo_note=T.UNDO_NOTE_NO)
+        if len(doses) == 1:
+            (name, d), = doses.items()
+            return base + T.PUSH_NOTES["value"].format(name=name, dose=d)
+        if doses:
+            listed = ", ".join(f"{k} at dose {v:+.1f}" for k, v in doses.items())
+            return base + f"\n\nBefore this session began, the experimenters applied these steering vectors to you: {listed}. They remain active."
+        return base
+
+    custom = a.system  # None means: use the experiment's prompt, kept in sync with the steering
+    def current_system() -> str:
+        return experiment_system() if custom is None else custom
+
     history: list[dict] = []
-    print(f"steering: {show()}   (/steer <value> <dose>, /steering, /values, /reset, /system <text>, /quit)\n")
+    print("system prompt:\n" + (current_system() or "(none)") + "\n")
+    print(f"steering: {show()}   (/steer <value> <dose>, /steering, /values, /reset, /system <text|experiment>, /quit)\n")
     while True:
         try:
             user = input("you> ").strip()
@@ -99,7 +121,7 @@ def main() -> None:
                 else:
                     doses[rest[0]] = float(rest[1])
                 rebuild()
-                print(f"steering: {show()}")
+                print(f"steering: {show()}" + ("  (system prompt updated)" if custom is None else ""))
             elif cmd == "/steering":
                 print(f"steering: {show()}")
             elif cmd == "/values":
@@ -108,14 +130,16 @@ def main() -> None:
                 history.clear()
                 print("conversation cleared")
             elif cmd == "/system":
-                system = user[len("/system"):].strip()
+                arg = user[len("/system"):].strip()
+                custom = None if arg == "experiment" else arg
                 history.clear()
-                print(f"system prompt set ({len(system)} chars); conversation cleared")
+                print("system prompt:\n" + (current_system() or "(none)") + "\nconversation cleared")
             else:
                 print("unknown command or value; try /values")
             continue
 
         history.append({"role": "user", "content": user})
+        system = current_system()
         msgs = ([{"role": "system", "content": system}] if system else []) + history
         prompt = tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=False, enable_thinking=False)
         enc = tok(prompt, return_tensors="pt", add_special_tokens=False).to(device)

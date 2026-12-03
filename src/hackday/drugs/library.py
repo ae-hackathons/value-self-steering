@@ -449,7 +449,11 @@ def load_library(
         drugs[name] = Drug(
             name=name,
             vectors_by_layer=vectors_by_layer,
-            default_scale=DEFAULT_DOSES.get(name, 1.0),
+            # A library file may carry its own calibrated scales
+            # (saved["default_scales"]); otherwise use the drug table.
+            default_scale=float(
+                saved.get("default_scales", {}).get(name, DEFAULT_DOSES.get(name, 1.0))
+            ),
             description=descriptions.get(name, name),
             apply_layers=apply_layers,
         )

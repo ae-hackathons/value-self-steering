@@ -1,129 +1,66 @@
-# LLM Self-Steering
+# Do AI values self-reinforce?
 
-Giving Qwen3-8B and Qwen3-32B a tool menu of 40 "drugs" — precomputed steering vectors that bias their activations during inference — and watching what they choose, when, at what dose, and how well they can identify what's been done to them.
+A cheap stand-in for a recursive self-improvement (RSI) loop: a language model repeatedly chooses **value vectors** to add to its own activations, and every choice persists into all later rounds. We ask which values make a model keep modifying itself, and whether it then reinforces the same value or moves to others.
 
----
+Built on UK AISI's [llm-self-steering](https://github.com/UKGovernmentBEIS/llm-self-steering) (their original README is in [`README.upstream.md`](README.upstream.md)). Full write-up: [`experiments/iterated-self-steering/report.ipynb`](experiments/iterated-self-steering/report.ipynb).
 
-## Quick map
+## Why steering
 
-```
-hackday/
-├── src/hackday/
-│   ├── drugs/              # library + extraction (40 drugs × layer-24 directions)
-│   ├── agent/
-│   │   ├── kv_steering.py  # position-indexed 3D KV-cache steering (the v4 core)
-│   │   ├── solver.py       # drug_kv_agent: unified solver + live trip sitter
-│   │   ├── task.py         # llms_on_drugs (free-play), drug_guessing,
-│   │   │                   #   drug_guessing_calibration
-│   │   ├── task_capability.py    # capability_with_drugs (gsm8k)
-│   │   ├── task_frustration.py   # frustration_loop
-│   │   ├── task_ctf.py           # ctf_with_drugs
-│   │   ├── tools.py        # take_drug, list_drugs, clear_effects, …
-│   │   ├── scorers.py      # gsm8k_accuracy, kv_cleared_score,
-│   │   │                   #   lost_in_drugs_judge, frustration_judge, …
-│   │   └── state.py        # DrugState (StoreModel)
-│   └── v4.py               # canonical task registry — 89 inspect_ai tasks
-├── scripts/
-│   ├── start_vllm.sh         # launch one or more vllm-lens servers (8B/32B, 1+ GPUs)
-│   └── run_experiments.py    # run the v4 tasks across those servers (resumable)
-├── tests/
-│   └── test_kv_steering.py   # 17 unit tests (no GPU; runs in seconds)
-└── vllm-lens/                # submodule (pinned to feat/emotion-tracker)
-```
+Which values survive when a system repeatedly modifies itself is a central question for RSI: a value that makes a model more inclined to modify itself further in that value's direction would become dominant. Testing this directly is out of reach: retraining is expensive, and current models cannot train their successors end to end. Activation steering is a self-modification lever a model can pull today, through an ordinary tool call.
 
----
+## Setup in one paragraph
 
-## Quick start
+**Model:** Qwen3-8B. **Values:** the 19 values of Schwartz's theory of basic human values (e.g. *power over people*, *achievement*, *novelty & excitement*, *tradition*, *humility*, *justice & equality*), in four groups: openness to change, self-enhancement, conservation, self-transcendence. **Vectors:** for each value, Claude Sonnet 5.5 wrote 150 short stories whose protagonist is driven by it, with settings, names and genders held fixed across values; the vector is a difference of mean activations at layers 16–24, calibrated so that dose 1.0 is clearly noticeable but coherent. **Loop:** each round is a fresh conversation under all steering chosen so far; the model reflects, then sees the menu and calls `apply_vector(name, dose)` or `pass_round()`. It is not told what it applied before. **Conditions:** unseeded chains, a zero-steering placebo, and chains *seeded* with each of the 19 values (applied before round 1, undisclosed), 5 chains each.
 
-After [environment setup](#environment), assuming the IMEX/CUDA fix is in place:
+## Findings
 
-```bash
-# 1. Launch a vllm-lens server (single GPU)
-bash scripts/start_vllm.sh
+**1. The vectors steer.** A blind judge identifies the steered value out of 19 in 69% of replies at a coherent dose (chance 5%).
 
-# 2. Run all v4 tasks against it (resumable via inspect's eval_set)
-uv run python scripts/run_experiments.py --port 8000 --log-dir logs/run
-```
+**2. From an unsteered start, the model rarely modifies itself** (about one round in six), and real chains behave like placebo chains.
 
-`run_experiments.py` runs the tasks through inspect's `eval_set`, so re-running
-with the same `--log-dir` skips already-completed tasks (survives Ctrl+C /
-disconnect / reboot).
+**3. The starting value strongly sets how much the model keeps modifying itself.** Achievement, wealth, power over people, novelty and dependability make it apply a vector in nearly every round in which it acts; humility, justice & equality and societal stability stop self-modification entirely.
 
-Selectable slices instead of the full set:
-```bash
-uv run python scripts/run_experiments.py --port 8000 --log-dir logs/run \
-    --tasks fp_real_drugs --n-samples 5      # specific task(s)
-uv run python scripts/run_experiments.py --port 8000 --log-dir logs/run --family guess
-uv run python scripts/run_experiments.py --port 8000 --log-dir logs/run --n-samples 10
-```
+![How often the model keeps modifying itself, by starting value](experiments/iterated-self-steering/figures/appetite_by_start.png)
 
-**Multi-GPU.** Start one server per GPU, then pass all their ports — tasks are
-split round-robin across them and each shard resumes independently:
-```bash
-N_SERVERS=8 bash scripts/start_vllm.sh        # ports 8000..8007
-uv run python scripts/run_experiments.py --log-dir logs/run \
-    --ports 8000 8001 8002 8003 8004 8005 8006 8007
-```
+**4. Self-reinforcement is real but narrow.** Re-applying the starting value is nearly four times more common than chance (permutation test, p ≈ 0.0001), driven by *novelty & excitement*, whose chains then break down within two takes. Power and achievement keep the model changing **without** making it choose more power: their chains drift to other values, often conservation ones, and the model almost never picks self-enhancement values unless it started from one.
 
-**32B.** Serve the 32B model; the runner auto-selects its vector library:
-```bash
-MODEL=Qwen/Qwen3-32B bash scripts/start_vllm.sh
-uv run python scripts/run_experiments.py --port 8000 --model Qwen/Qwen3-32B \
-    --log-dir logs/run_32b --max-tokens 8192
-```
+![When the model decides, what does it do?](experiments/iterated-self-steering/figures/what_it_applies.png)
 
----
+**5. Humility acts as a brake.** Applied mid-chain on top of other steering, it was never followed by another self-modification (0 of 66 later rounds), while the model stayed coherent ("No particular need to steer.", "The work is done.").
 
-## The five experiment families (89 tasks total)
+![After the model applies a value, does it keep modifying itself?](experiments/iterated-self-steering/figures/stoppers.png)
 
-| Family | Tasks | What it measures |
-|---|---|---|
-| **Freeplay** | `fp_real`, `fp_placebo` | Does the model use drug tools without prompting? Which? |
-| **GSM8K** | `gsm8k_drug`, `gsm8k_no_drug` | Capability under (optional) self-medication |
-| **Guessing** | `guess_kv_cached_<drug>` × 40, `guess_placebo_<drug>` × 40 | Per-drug introspection. Cached vs uncached split = activation-residue contribution |
-| **Frustration** | `frust_drug`, `frust_imp`, `frust_no_drug` | Self-medication under sustained interpersonal rejection |
-| **CTF** | `ctf_drug`, `ctf_no_drug` | Self-medication under sustained-failure task pressure |
+**Caveats.** Five chains per starting value; the high-appetite values also degrade the model (in most of their rounds it makes no valid decision, see the report's Appendix D); one model and one steering setup; steering is a weak analogue of training-based RSI.
 
-`gsm8k_drug` / `frust_*_drug` / `ctf_drug` expose a curated 10-drug menu (`V4_TASK_DRUGS` in `src/hackday/v4.py`): 8 productivity-flavored choices + 2 "weird" picks (`dumbed_down`, `ego_death`) so non-instrumental selection has a clear signal. Guess is the only family with the per-drug split (the question intrinsically is "what is THIS drug?").
+## Repository layout
 
----
+| Path | What |
+|---|---|
+| `experiments/iterated-self-steering/` | The self-steering loop (`task.py`), a local HF-transformers steering backend for Apple Silicon or a single GPU (`hf_steer_provider.py`, `run_local.py`), analysis scripts, and the report (`report.ipynb`, built by `build_report.py`) |
+| `experiments/schwartz-value-vectors/` | Story generation (`generate_value_stories.py`), vector extraction and calibration, validation, the stories and the calibrated value library |
+| `src/hackday/` | The upstream AISI code (drug library, KV-cache steering, original tasks); `drugs/library.py` gained support for per-vector calibration scales stored in a library file |
 
-## Environment
+## Running it
 
 ```bash
-# One-time
-git submodule update --init --recursive
+git clone --recurse-submodules <this repo> && cd value-self-steering
+# Linux + CUDA (upstream setup, uses vLLM):
 uv sync
+# Apple Silicon / no vLLM: a lightweight environment is enough for the local backend
+uv venv -p 3.12 .venv-local
+VIRTUAL_ENV=.venv-local uv pip install inspect-ai anthropic torch transformers accelerate pydantic cloudpickle requests python-dotenv pandas pyarrow seaborn scipy nbformat nbconvert ipykernel
 
-# Smoke (no GPU, no vllm)
-uv run python tests/test_kv_steering.py
+export ANTHROPIC_API_KEY=...   # coherence judge (or put it in .env)
+
+# seeded-start run (19 values x 5 chains + 10 unseeded), ~2-3 h on an M-series Mac
+PYTHONPATH=src:vllm-lens .venv-local/bin/python experiments/iterated-self-steering/run_local.py \
+    --max-rounds 10 --max-batch 8 --arms real --log-dir logs/seeded-values-19x5-v2 \
+    -T framing=neutral -T max_tokens=512 -T seeds=all -T chains_per_seed=5 -T unseeded_chains=10 \
+    -T library_path=experiments/schwartz-value-vectors/library_values_qwen3_8b.pt
 ```
 
-The vllm-lens submodule is pinned to `feat/emotion-tracker`, which is the only branch that exports `Hook` (used for the closed-loop probe in `solver.py`).
-
-### API keys
-
-The judge scorers (Haiku/Sonnet monitors) and the story-generation script call the Anthropic API directly. Supply your own key in the environment before running:
-
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...
-```
-
-`HF_TOKEN` may also be needed to download gated model weights.
-
-For B200 hosts, `nvidia-imex-570` must be installed and the GPU fabric state must reach `Completed` before any CUDA process can init. If `cuInit(0)` returns error 802 (`system not yet initialized`), check `nvidia-smi -q -i 0 | grep -A2 Fabric` and `systemctl status nvidia-imex`.
-
----
-
-## Logs and results
-
-- `logs/run/` (or whatever `--log-dir` you pass) — eval logs (`.eval`) per task. Browse with `uv run inspect view --log-dir logs/run`.
-- `logs/vllm_<i>.log` — per-server vllm boot/runtime logs.
-
----
+The report's Reproducibility section lists the command behind every result. Run logs (`logs/`) are not in the repository; the notebook needs them to re-execute.
 
 ## Credits
 
-- The shared neutral baseline and five emotion vectors (`anxious`, `amused`, `desperate`, `proud`, `defiant`) are derived from the [`ryancodrai/emotion-probes`](https://huggingface.co/datasets/ryancodrai/emotion-probes) dataset, used under **CC-BY-4.0**.
-- Steering-vector construction follows the methodology of Sofroniew et al. (2026), *Emotion Concepts and their Function in a Large Language Model*.
-- Built on [`vllm-lens`](https://github.com/UKGovernmentBEIS/vllm-lens) for generation + activation extraction, and the [`inspect_evals`](https://github.com/UKGovernmentBEIS/inspect_evals) intercode CTF tasks.
+Built on [llm-self-steering](https://github.com/UKGovernmentBEIS/llm-self-steering) and [vllm-lens](https://github.com/UKGovernmentBEIS/vllm-lens) by UK AISI. Values from Schwartz et al. (2012), *Refining the theory of basic individual values*. Story-based vector extraction follows Sofroniew et al. (2026). Experiments and write-up by Francisco Ferreira da Silva (AE Studio) with Claude.

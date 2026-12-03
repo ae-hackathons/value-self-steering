@@ -17,3 +17,6 @@ wheels/
 # Misc
 .claude/scheduled_tasks.lock
 analysis/
+.env
+.venv-local
+experiments/*/activations_*.pt

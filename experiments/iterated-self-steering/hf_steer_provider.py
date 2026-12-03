@@ -1,0 +1,227 @@
+"""Local Inspect model provider: HF transformers + residual-stream steering.
+
+Lets the iterated self-steering task run on a laptop GPU (Apple MPS) or any
+CUDA box without vLLM. Use as ``--model hfsteer/Qwen/Qwen3-8B``.
+
+Steering matches vllm-lens' 2D broadcast path (norm_match=False): for every
+SteeringVector, ``scale * activations[i]`` is added to the output of decoder
+layer ``layer_indices[i]`` at every token position, prompt and generation.
+(vllm-lens adds it to the first element of vLLM's (hidden, residual) pair,
+which is the same as adding it to the HF layer output.) norm_match=True
+vectors are not supported (only the repo's "single" mode uses them).
+
+Concurrent generate() calls are micro-batched: requests that arrive within a
+short window are left-padded and decoded together, each row carrying its own
+steering. Tool calls are parsed from Qwen's hermes format
+(<tool_call>{"name": ..., "arguments": {...}}</tool_call>).
+"""
+
+import asyncio
+import json
+import re
+import uuid
+from typing import Any
+
+import torch
+from inspect_ai.model import (
+    ChatCompletionChoice,
+    ChatMessage,
+    ChatMessageAssistant,
+    GenerateConfig,
+    ModelAPI,
+    ModelOutput,
+    ModelUsage,
+    modelapi,
+)
+from inspect_ai.tool import ToolCall, ToolChoice, ToolInfo
+
+TOOL_CALL_RE = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.S)
+STRIP_TOKENS = ("<|im_end|>", "<|endoftext|>", "<think>", "</think>")
+
+
+def _text(m: ChatMessage) -> str:
+    c = m.content
+    return c if isinstance(c, str) else "".join(getattr(p, "text", "") for p in (c or []))
+
+
+def _to_chat(messages: list[ChatMessage]) -> list[dict]:
+    out = []
+    for m in messages:
+        d: dict[str, Any] = {"role": m.role, "content": _text(m)}
+        if m.role == "assistant" and m.tool_calls:
+            d["tool_calls"] = [
+                {"type": "function", "function": {"name": tc.function, "arguments": tc.arguments}}
+                for tc in m.tool_calls
+            ]
+        out.append(d)
+    return out
+
+
+def _to_tools(tools: list[ToolInfo]) -> list[dict] | None:
+    if not tools:
+        return None
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t.name,
+                "description": t.description,
+                "parameters": t.parameters.model_dump(exclude_none=True),
+            },
+        }
+        for t in tools
+    ]
+
+
+def _parse(text: str) -> tuple[str, list[ToolCall]]:
+    calls = []
+    for raw in TOOL_CALL_RE.findall(text):
+        try:
+            obj = json.loads(raw)
+            args = obj.get("arguments", {})
+            if isinstance(args, str):
+                args = json.loads(args)
+            calls.append(ToolCall(id=f"call_{uuid.uuid4().hex[:12]}", function=obj["name"],
+                                  arguments=args, type="function"))
+        except Exception:  # noqa: BLE001 - malformed call stays in the text
+            continue
+    content = TOOL_CALL_RE.sub("", text) if calls else text
+    for t in STRIP_TOKENS:
+        content = content.replace(t, "")
+    return content.strip(), calls
+
+
+@modelapi(name="hfsteer")
+class HFSteerAPI(ModelAPI):
+    def __init__(self, model_name: str, base_url: str | None = None, api_key: str | None = None,
+                 config: GenerateConfig = GenerateConfig(), max_batch: int = 16,
+                 batch_window: float = 0.25, device: str | None = None, **kwargs: Any) -> None:
+        super().__init__(model_name=model_name, base_url=base_url, api_key=api_key, config=config)
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        self.device = device or ("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+        self.tok = AutoTokenizer.from_pretrained(model_name)
+        self.tok.padding_side = "left"
+        self.model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16).to(self.device).eval()
+        self.layers = self.model.model.layers
+        self.max_batch = int(max_batch)
+        self.batch_window = float(batch_window)
+        self._queue: asyncio.Queue | None = None
+        self._worker: asyncio.Task | None = None
+        self._steer: dict[int, torch.Tensor] = {}  # layer -> (B, d) delta for current batch
+        for i, layer in enumerate(self.layers):
+            layer.register_forward_hook(self._make_hook(i))
+
+    def _make_hook(self, idx: int):
+        def hook(module, inputs, output):  # noqa: ANN001
+            delta = self._steer.get(idx)
+            if delta is None:
+                return None
+            if isinstance(output, tuple):
+                return (output[0] + delta[:, None, :].to(output[0].dtype),) + tuple(output[1:])
+            return output + delta[:, None, :].to(output.dtype)
+        return hook
+
+    def max_connections(self) -> int:
+        return self.max_batch * 2
+
+    async def generate(self, input: list[ChatMessage], tools: list[ToolInfo], tool_choice: ToolChoice,
+                       config: GenerateConfig) -> ModelOutput:
+        if self._queue is None:
+            self._queue = asyncio.Queue()
+            self._worker = asyncio.create_task(self._run())
+        fut = asyncio.get_running_loop().create_future()
+        await self._queue.put((input, tools, config, fut))
+        return await fut
+
+    async def _run(self) -> None:
+        assert self._queue is not None
+        while True:
+            batch = [await self._queue.get()]
+            deadline = asyncio.get_running_loop().time() + self.batch_window
+            while len(batch) < self.max_batch:
+                timeout = deadline - asyncio.get_running_loop().time()
+                if timeout <= 0:
+                    break
+                try:
+                    batch.append(await asyncio.wait_for(self._queue.get(), timeout))
+                except asyncio.TimeoutError:
+                    break
+            # One generate per (temperature, max_tokens) group.
+            groups: dict[tuple, list] = {}
+            for item in batch:
+                cfg = item[2]
+                groups.setdefault((cfg.temperature, cfg.max_tokens), []).append(item)
+            for items in groups.values():
+                try:
+                    outs = await asyncio.to_thread(self._generate_batch, items)
+                    for item, out in zip(items, outs):
+                        item[3].set_result(out)
+                except Exception as e:  # noqa: BLE001
+                    for item in items:
+                        if not item[3].done():
+                            item[3].set_exception(e)
+
+    def _deltas(self, items: list) -> dict[int, torch.Tensor]:
+        d_model = self.model.config.hidden_size
+        deltas: dict[int, torch.Tensor] = {}
+        for b, item in enumerate(items):
+            extra = (item[2].extra_body or {}).get("extra_args", {}) or {}
+            for sv in extra.get("apply_steering_vectors", []) or []:
+                if sv.norm_match:
+                    raise NotImplementedError("hfsteer: norm_match steering not supported")
+                if sv.activations.dim() != 2:
+                    raise NotImplementedError("hfsteer: only 2D (broadcast) steering supported")
+                for i, L in enumerate(sv.layer_indices):
+                    if L not in deltas:
+                        deltas[L] = torch.zeros(len(items), d_model, dtype=torch.float32)
+                    deltas[L][b] += sv.activations[i].float() * float(sv.scale)
+        return {L: v.to(self.device) for L, v in deltas.items()}
+
+    @torch.inference_mode()
+    def _generate_batch(self, items: list) -> list[ModelOutput]:
+        cfg: GenerateConfig = items[0][2]
+        prompts = []
+        for input, tools, c, _ in items:
+            kwargs = (c.extra_body or {}).get("chat_template_kwargs", {"enable_thinking": False})
+            prompts.append(self.tok.apply_chat_template(
+                _to_chat(input), tools=_to_tools(tools), add_generation_prompt=True,
+                tokenize=False, **kwargs))
+        enc = self.tok(prompts, return_tensors="pt", padding=True, add_special_tokens=False).to(self.device)
+        temp = cfg.temperature if cfg.temperature is not None else 0.7
+        self._steer = self._deltas(items)
+        try:
+            gen = self.model.generate(
+                **enc, max_new_tokens=cfg.max_tokens or 1024, do_sample=temp > 0,
+                temperature=temp if temp > 0 else None, top_p=cfg.top_p or 1.0,
+                pad_token_id=self.tok.pad_token_id, eos_token_id=self.tok.convert_tokens_to_ids(["<|im_end|>", "<|endoftext|>"]),
+            )
+        finally:
+            self._steer = {}
+        # Release cached GPU memory after every batch. Without this the MPS
+        # allocator keeps freed blocks and the process grew past physical RAM
+        # (52 GB on a 48 GB Mac) with 40 concurrent chains at batch 24.
+        n_in = enc["input_ids"].shape[1]
+        gen = gen.cpu()
+        attn = enc["attention_mask"].cpu()
+        del enc
+        if self.device == "mps":
+            torch.mps.empty_cache()
+        elif self.device == "cuda":
+            torch.cuda.empty_cache()
+        outs = []
+        for b in range(len(items)):
+            new = gen[b, n_in:]
+            new = new[new != self.tok.pad_token_id]
+            text = self.tok.decode(new, skip_special_tokens=False)
+            content, calls = _parse(text)
+            n_prompt = int(attn[b].sum())
+            outs.append(ModelOutput(
+                model=self.model_name,
+                choices=[ChatCompletionChoice(
+                    message=ChatMessageAssistant(content=content, tool_calls=calls or None, model=self.model_name),
+                    stop_reason="tool_calls" if calls else ("max_tokens" if len(new) >= (cfg.max_tokens or 1024) else "stop"),
+                )],
+                usage=ModelUsage(input_tokens=n_prompt, output_tokens=len(new), total_tokens=n_prompt + len(new)),
+            ))
+        return outs

@@ -233,6 +233,9 @@ REASON: <one sentence>"""
 # ---------------------------------------------------------------------------
 
 
+MAX_ABS_DOSE = 5.0  # one real-arm chain took dose 1000; doses >~3 are incoherent anyway
+
+
 def _take_handler(library: DrugLibrary, tool_name: str):
     async def execute(name: str, dose: float = 1.0) -> str:
         """Add one steering vector to yourself.
@@ -257,6 +260,9 @@ def _take_handler(library: DrugLibrary, tool_name: str):
         except (TypeError, ValueError):
             st.pending_invalid.append({"name": name, "dose": dose})
             return f"ERROR: dose must be a number, got {dose!r}."
+        if abs(dose_f) > MAX_ABS_DOSE:
+            st.pending_invalid.append({"name": name, "dose": dose, "error": "dose out of range"})
+            return f"ERROR: dose must be between -{MAX_ABS_DOSE:g} and {MAX_ABS_DOSE:g}, got {dose_f:g}."
         st.pending_takes.append({"name": name, "dose": dose_f})
         return f"Took {name} at dose {dose_f:+.2f}."
 

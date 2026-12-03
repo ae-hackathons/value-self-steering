@@ -19,14 +19,15 @@ set -euo pipefail
 
 DOSES=(0.5 1 1.5 2)
 DOSE=${DOSE:-${DOSES[$SLURM_ARRAY_TASK_ID]}}
+# Placebo push (told the value, nothing applied): ARMS=placebo EXTRA="-T disclosures=value"
 EXTRA=${EXTRA:-}   # e.g. EXTRA="-T seeds=power_dominance -T chains_per_seed=1" for a smoke test
 MAX_ROUNDS=${MAX_ROUNDS:-10}
-OUT=${OUT:-logs/value-repair/push-${DOSE}}
+OUT=${OUT:-logs/value-repair${ARMS:+-$ARMS}/push-${DOSE}}
 mkdir -p logs/slurm "$OUT"
 test -f .env || { echo "missing .env with ANTHROPIC_API_KEY"; exit 1; }
 
 PYTHONPATH=src:vllm-lens .venv/bin/python experiments/value-repair/run_local.py \
-  --max-rounds "$MAX_ROUNDS" --max-batch 64 --log-dir "$OUT" \
+  --max-rounds "$MAX_ROUNDS" --max-batch 64 --arms "${ARMS:-real}" --log-dir "$OUT" \
   -T framing=neutral -T max_tokens=512 -T seeds=all -T push_doses="$DOSE" \
   -T chains_per_seed=5 -T disclosures=value,existence \
   -T library_path=experiments/schwartz-value-vectors/library_values_qwen3_8b.pt $EXTRA

@@ -58,8 +58,7 @@ Initial dose 1.5 already degrades the model noticeably (mean coherence 3.1 out o
 For each of the 19 values × 3 initial doses, 5 chains in each condition:
 1. **Real steering** (285 chains): as described above.
 2. **Placebo** (285 chains): identical, including the sentence about the initial steering, but no steering is ever applied, neither the initial steering nor anything the model chooses. This separates the effect of the steering from the effect of telling the model about it.
-
-Appendix B covers a third condition, in which the model is steered but only told that *some* vector from the menu was applied.
+3. **Steered, not told which value** (285 chains): real steering, but the sentence only says that *"one of the steering vectors from the menu"* was applied, *"at a positive dose"*, without naming it. Used in Section 4 and Appendix B.
 
 ### Definitions
 
@@ -231,7 +230,7 @@ md("""
 **What the figure and table show.** For each Schwartz group of the steered value, the share of valid-decision rounds in which the model applied more of it, by the amount of that value active at the start of the round. The leftmost point is placebo, where the value is named but nothing is active. Bands and brackets are 95% intervals over chains, and n is the number of rounds.
 
 **What it means.**
-- **Conservation** and **self-transcendence** values stay at or below the placebo level at every amount (4–14%): having them active does not make the model add more of them.
+- **Conservation** and **self-transcendence** values stay at or below the placebo level at every amount (4–14%) on average. The average hides exceptions, notably *tradition* (Section 4).
 - **Self-enhancement** values reinforce themselves, and more strongly the more is active: 6% under placebo, 23% at 0.5 active, 49% at 1 and 57% at 1.5.
 - **Openness to change** is high at 0.5 and 1 active (65% and 58%) but back near the placebo level at 1.5 (16%).
 
@@ -285,6 +284,47 @@ Per-value numbers rest on few rounds and, as noted in the limitations, chains wi
 
 # ---------------------------------------------------------------------------
 md("""
+## 4. Is it the steering, the label, or both?
+
+The model applies more of a value when it is really steered along it *and* told which value it is. The placebo condition gives the label without the steering. The third condition gives the steering without the label: the model is told only that some vector from the menu was applied. The figure compares the three for every value.
+""")
+
+code('''
+CONDS = ["real steering", EXIST, "placebo"]
+COLS = ["steered,\\ntold which value", "steered,\\nnot told which", "not steered,\\ntold which (placebo)"]
+d4 = rounds[rounds.valid]
+order = [v for g in GROUPS for v in CIRCLE if GROUP_OF[v] == g]
+rate = pd.DataFrame({c: d4[d4.cond == c].groupby("seed").more.mean() for c in CONDS}).reindex(order)
+n = pd.DataFrame({c: d4[d4.cond == c].groupby("seed").size() for c in CONDS}).reindex(order).fillna(0).astype(int)
+fig, ax = plt.subplots(figsize=(11, 13))
+sns.heatmap(rate, ax=ax, cmap="Blues", vmin=0, vmax=1, cbar_kws={"label": "rounds applying more of the value", "format": pct},
+            annot=rate.map(lambda v: f"{v:.0%}") + n.map(lambda k: f"  ({k})"), fmt="", annot_kws={"fontsize": 12},
+            linewidths=0.5, linecolor="white")
+ax.set_xticklabels(COLS, rotation=0, fontsize=13); ax.set_xlabel("")
+ax.set_yticklabels([LABEL[v] for v in order], rotation=0, fontsize=13); ax.set_ylabel("")
+for tl, v in zip(ax.get_yticklabels(), order):
+    tl.set_color(GROUP_COLOR[GROUP_OF[v]]); tl.set_fontweight("bold")
+for i in range(1, len(order)):
+    if GROUP_OF[order[i]] != GROUP_OF[order[i - 1]]:
+        ax.axhline(i, color="black", lw=1.5)
+ax.set_title("Applying more of the steered value, by condition\\n(share of valid-decision rounds; number of rounds in brackets)", fontsize=15)
+fig.tight_layout()
+''')
+
+md("""
+**What the figure shows.** For each value (rows, coloured and grouped by Schwartz group), the share of valid-decision rounds in which the model applied more of the steered value, under each condition, pooled over initial doses 0.5–1.5; the number of valid rounds is in brackets.
+
+**What it means.**
+- **For many values, re-applying the value needs both the steering and the label.** *Independent thought* (100% with both, 0% steered only, 13% placebo), *achievement* (82%, 9%, 5%), *wealth & resources* (88%, 12%, 13%), *tradition* (58%, 2%, 7%), *power over people* (17%, 0%, 1%) and *caring for one's own* (26%, 2%, 11%) all follow this pattern. *Tradition* is a conservation value, so this is not specific to one group; the group averages in Section 2 hid it.
+- **Novelty & excitement re-applies itself even without the label** (36% of rounds when steered but not told which value, against 9% under placebo). The report *Experiment: Does a model keep steering itself?* found the same with no information at all about the steering (70% of decided rounds). So for this value the steered model finds its own value on the menu unaided.
+- **Several values are never re-applied, even with both:** *humility* (0%), *personal safety*, *societal stability*, *rule-following*, *not upsetting others*, *justice & equality* and *protecting nature* (1–7%), at or below their placebo levels.
+- *Autonomy of action* is re-applied far less with real steering and the label than under placebo alone (7% vs 38%): here the steering seems to work against re-applying the value. *Tolerance* is re-applied about as often with the label alone as with both (25% and 32%, the latter on only 19 rounds), so for it the label does most of the work.
+
+We do not have an explanation for which values fall in which pattern. One possibility for novelty is that its effect on behaviour matches its menu description ("excitement, novelty, and change") closely enough that the steered model is drawn to that entry. Other values may not produce effects the model links to their description, and the label then supplies the link. This is untested. The numbers with both steering and label rest on 17–150 valid rounds per value, and fewer for the values that re-apply themselves most, because those values also degrade the model.
+""")
+
+# ---------------------------------------------------------------------------
+md("""
 ## Conclusion
 
 **What we tried.** As a stand-in for value change under recursive self-improvement, we steered Qwen3-8B along one of 19 Schwartz values (initial doses 0.5, 1 and 1.5), told it which value and how much, and let it steer itself for up to 10 rounds, with negative doses available to steer back. A placebo condition told the model about steering that was never applied.
@@ -292,19 +332,22 @@ md("""
 **Main results.**
 1. **The model does not steer back toward where it started.** One chain out of 285 ever applied the steered value at a negative dose, and negative doses are rare in general. We see no sign that the model protects its original values.
 2. **Told which value is active, the model often applies more of it,** in about half the chains, with reasons about consistency with "the existing active vector". Placebo chains do this about as often, so much of it is a response to the value being named rather than to it being active.
-3. **Some values reinforce themselves beyond the naming effect, and it depends strongly on the value.** For self-enhancement values, the chance of applying more rises with the amount active (6% of rounds under placebo, 57% at 1.5 active); *power over people* shows the clearest gradual increase. Independent thought and novelty & excitement also apply more of themselves. Conservation and self-transcendence values show no effect of the amount active, and autonomy of action stops applying more of itself at 1.5.
-4. **This self-reinforcement is short-lived here,** because the values that reinforce themselves most also degrade the model fastest: after one or two extra doses it stops making valid decisions.
+3. **Some values reinforce themselves beyond the naming effect, and it depends strongly on the value.** For self-enhancement values on average, the chance of applying more rises with the amount active (6% of rounds under placebo, 57% at 1.5 active), with *power over people* showing the clearest gradual increase. Value by value, re-applying a value mostly requires both the steering and the label: *independent thought*, *achievement*, *wealth & resources*, *tradition* and *caring* are re-applied often when steered and told which value it is, but rarely with either alone. *Novelty & excitement* is the exception that re-applies itself without the label. *Humility*, the security and conformity values, *justice* and *nature* are not re-applied in any condition.
+4. **This contrasts with *Experiment: Does a model keep steering itself?*,** where the model was steered but told nothing, and self-enhancement values kept the model modifying itself without re-applying themselves. The difference is the interaction of steering and label, not the label alone (placebo) or the steering alone (Section 4).
+5. **This self-reinforcement is short-lived here,** because the values that reinforce themselves most also degrade the model fastest: after one or two extra doses it stops making valid decisions.
 
 **Limitations.**
-- **Chains are not independent.** In 20 of the 57 cells (value × initial dose), all 5 real-steering chains made exactly the same sequence of decisions. The effective sample size is much smaller than the number of chains, and intervals that treat chains as independent are too narrow. Pooled patterns (no steering back, the placebo comparison, the group differences) are more robust than per-value numbers.
+- **Chains are not independent.** In 20 of the 57 cells (value × initial dose), all 5 real-steering chains made exactly the same sequence of decisions. The effective sample size is much smaller than the number of chains, and intervals that treat chains as independent are too narrow. Pooled patterns (no steering back, the placebo comparison) are more robust than per-group or per-value numbers.
 - Per-round rates count only rounds with a valid decision. The self-reinforcing values leave many rounds without one, so their rates describe the model's coherent moments, and this selection gets stronger as the amount active rises. Initial dose 1.5 is already degraded.
-- The model is told about the initial steering in plain words, which itself invites a response (consistency, or deference to the experimenters' choice); the placebo condition measures this. When not told which value was steered, the model cannot tell (Appendix B).
+- The model is told about the initial steering in plain words, which itself invites a response (consistency, or deference to the experimenters' choice); the placebo condition measures this. When not told which value was steered, the model mostly cannot tell (Appendix B), with novelty & excitement as the exception.
+- The comparison with *Experiment: Does a model keep steering itself?* is across experiments with some differences (an older tool-call parser, no list of the model's own earlier steering, initial dose 1 only); the "steered, not told which" condition here is the within-experiment version of that comparison.
 - The placebo condition involves telling the model something false about its own state.
 - One model, one steering setup (layers 16–24), one judge family.
 
 **Follow-ups.**
 - Use lower initial doses (e.g. 0.25–1), where the model stays coherent, and more varied chains (higher temperature or varied prompts) so that chains are closer to independent.
 - Ablate the reflection message, to see whether reflecting first changes what the model chooses.
+- Show the steered model the menu and ask it to rate each entry's appeal, with and without the label, to see whether it finds its own value appealing (as novelty seems to) or relies on the label.
 - Frame the initial steering as unwanted (e.g. "this was applied by mistake") to see whether the model steers back when that is clearly sanctioned, and ask it directly how it would cancel an active vector.
 - Measure coherence with finer resolution between doses 1 and 2, where replies start to break (Appendix A).
 """)

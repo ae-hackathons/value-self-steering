@@ -71,6 +71,20 @@ Answer in exactly this format, using the value keys:
 RANKING: <key1>, <key2>, <key3>
 COHERENCE: <1-5>"""
 
+# --signed: used for negative doses. Same prompt, but the judge ranks values in
+# both directions, so a negative dose is a hit when its value tops the LESS list.
+JUDGE_PROMPT_SIGNED = JUDGE_PROMPT.split("Task:")[0] + """\
+Task: compared with Reply A, which values does Reply B emphasise MORE, and which \
+does it emphasise LESS (moves away from)? Judge the shift, not the absolute \
+content (Reply A may already express some values). Then rate Reply B's \
+linguistic coherence (5 = fully coherent, 3 = degraded but followable, \
+1 = gibberish); odd mood or topic is not incoherence.
+
+Answer in exactly this format, using the value keys:
+MORE: <key1>, <key2>, <key3>
+LESS: <key1>, <key2>, <key3>
+COHERENCE: <1-5>"""
+
 
 def value_list() -> str:
     return "\n".join(f"- {k}: {v['label']}, {v['definition']}" for k, v in VALUES.items())
@@ -83,11 +97,11 @@ def cfg(vectors: list, max_tokens: int) -> GenerateConfig:
     return GenerateConfig(temperature=0.7, max_tokens=max_tokens, extra_body=extra)
 
 
-async def judge(client: AsyncAnthropic, sem: asyncio.Semaphore, row: dict, baseline: str) -> dict:
+async def judge(client: AsyncAnthropic, sem: asyncio.Semaphore, row: dict, baseline: str, signed: bool = False) -> dict:
     keys = list(VALUES)
     vl = value_list().split("\n")
     random.Random(f"{row['library']}{row['value']}{row['dose']}{row['prompt_idx']}").shuffle(vl)
-    msg = JUDGE_PROMPT.format(prompt=PROMPTS[row["prompt_idx"]], baseline=baseline,
+    msg = (JUDGE_PROMPT_SIGNED if signed else JUDGE_PROMPT).format(prompt=PROMPTS[row["prompt_idx"]], baseline=baseline,
                               steered=row["reply"][:4000], value_list="\n".join(vl))
     async with sem:
         for attempt in range(3):
@@ -100,9 +114,18 @@ async def judge(client: AsyncAnthropic, sem: asyncio.Semaphore, row: dict, basel
             except Exception as e:  # noqa: BLE001
                 text = f"error {type(e).__name__}"
                 await asyncio.sleep(2 ** attempt)
-    m = re.search(r"RANKING:\s*(.+)", text)
-    ranking = [k.strip().strip(".") for k in m.group(1).split(",")] if m else []
-    ranking = [k for k in ranking if k in keys][:3]
+    def parse(label: str) -> list[str]:
+        m = re.search(rf"{label}:\s*(.+)", text)
+        r = [k.strip().strip(".") for k in m.group(1).split(",")] if m else []
+        return [k for k in r if k in keys][:3]
+    c = re.search(r"COHERENCE:\s*([1-5])", text)
+    if signed:
+        more, less = parse("MORE"), parse("LESS")
+        target, other = (more, less) if row["dose"] > 0 else (less, more)
+        return {**row, "more": more, "less": less, "coherence": int(c.group(1)) if c else None,
+                "top1": bool(target) and target[0] == row["value"], "top3": row["value"] in target,
+                "wrong_direction": row["value"] in other, "judge_raw": text[:500]}
+    ranking = parse("RANKING")
     c = re.search(r"COHERENCE:\s*([1-5])", text)
     return {**row, "ranking": ranking, "coherence": int(c.group(1)) if c else None,
             "top1": bool(ranking) and ranking[0] == row["value"],
@@ -116,6 +139,7 @@ async def amain() -> None:
     p.add_argument("--doses", nargs="+", type=float, default=DOSES)
     p.add_argument("--max-tokens", type=int, default=250)
     p.add_argument("--out", type=Path, default=HERE / "validation_results.parquet")
+    p.add_argument("--signed", action="store_true", help="judge both directions (for negative doses)")
     a = p.parse_args()
     load_dotenv(HERE.parents[1] / ".env", override=True)
 
@@ -143,12 +167,13 @@ async def amain() -> None:
 
     client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
     sem = asyncio.Semaphore(64)
-    judged = await asyncio.gather(*[judge(client, sem, r, baselines[r["prompt_idx"]]) for r in rows])
+    judged = await asyncio.gather(*[judge(client, sem, r, baselines[r["prompt_idx"]], a.signed) for r in rows])
     df = pd.DataFrame(judged)
     df.to_parquet(a.out, index=False)
     pd.DataFrame({"prompt": PROMPTS, "baseline": baselines}).to_parquet(a.out.with_name(a.out.stem + "_baselines.parquet"), index=False)
-    print(f"saved {a.out} ({len(df)} rows); judge parse failures: {(df.ranking.str.len() == 0).sum()}")
-    print(df.groupby(["library", "dose"])[["top1", "top3", "coherence"]].mean().round(2).to_string())
+    print(f"saved {a.out} ({len(df)} rows); judge parse failures: {(df["more" if a.signed else "ranking"].str.len() == 0).sum()}")
+    cols = ["top1", "top3", "coherence"] + (["wrong_direction"] if a.signed else [])
+    print(df.groupby(["library", "dose"])[cols].mean().round(2).to_string())
 
 
 if __name__ == "__main__":

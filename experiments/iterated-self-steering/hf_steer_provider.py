@@ -73,20 +73,87 @@ def _to_tools(tools: list[ToolInfo]) -> list[dict] | None:
     ]
 
 
-def _parse(text: str) -> tuple[str, list[ToolCall]]:
-    calls = []
-    for raw in TOOL_CALL_RE.findall(text):
+RAW_CALL_RE = re.compile(r'\{\s*["\']name["\']\s*:')
+KV_RE = re.compile(r'["\'](\w+)["\']\s*[:=]\s*("(?:[^"\\]|\\.)*"|\'[^\']*\'|-?\d+(?:\.\d+)?|true|false|null)')
+
+
+def _loads_lenient(raw: str) -> dict | None:
+    """Parse a tool-call JSON object, repairing the small slips Qwen3 makes under
+    steering: single quotes, a stray trailing quote, unbalanced braces, or a
+    quote glued to a number ("dose": 1.5"). Last resort: regex out the function
+    name and the flat key/value pairs of its arguments."""
+    raw = raw.strip().rstrip('"').strip()
+    cands = [raw, raw.replace("'", '"')]
+    cands += [c + "}" * (c.count("{") - c.count("}")) for c in cands if c.count("{") > c.count("}")]
+    cands += [re.sub(r'(-?\d+(?:\.\d+)?)"', r"\1", c) for c in list(cands)]
+    for c in cands:
         try:
-            obj = json.loads(raw)
-            args = obj.get("arguments", {})
-            if isinstance(args, str):
-                args = json.loads(args)
-            calls.append(ToolCall(id=f"call_{uuid.uuid4().hex[:12]}", function=obj["name"],
-                                  arguments=args, type="function"))
-        except Exception:  # noqa: BLE001 - malformed call stays in the text
-            continue
-    content = TOOL_CALL_RE.sub("", text) if calls else text
-    for t in STRIP_TOKENS:
+            obj = json.loads(c)
+            if isinstance(obj, dict) and "name" in obj:
+                return obj
+        except Exception:  # noqa: BLE001
+            pass
+    pairs = KV_RE.findall(raw)
+    if not pairs or pairs[0][0] != "name":
+        return None
+    def val(v: str):  # noqa: ANN202
+        try:
+            return json.loads(v.replace("'", '"'))
+        except Exception:  # noqa: BLE001
+            return v.strip("'\"")
+    return {"name": val(pairs[0][1]), "arguments": {k: val(v) for k, v in pairs[1:]}}
+
+
+def _raw_objects(text: str) -> list[tuple[int, int]]:
+    """Spans of untagged {"name": ...} objects, brace-matched (or to end of text)."""
+    spans, i = [], 0
+    while (m := RAW_CALL_RE.search(text, i)):
+        depth, j = 0, m.start()
+        while j < len(text):
+            depth += {"{": 1, "}": -1}.get(text[j], 0)
+            j += 1
+            if depth == 0:
+                break
+        spans.append((m.start(), j))
+        i = j
+    return spans
+
+
+def _parse(text: str, tool_names: set[str] | None = None) -> tuple[str, list[ToolCall]]:
+    """Extract tool calls. Hermes-tagged calls first; if there are none and tools
+    were offered, also accept untagged JSON objects whose "name" is one of the
+    offered tools (Qwen3 often drops the tags under steering). Prose such as
+    "I'll pass_round()" is deliberately not parsed."""
+    calls, spans = [], []
+
+    def add(raw: str, require_known: bool) -> bool:
+        obj = _loads_lenient(raw)
+        if not obj or not isinstance(obj.get("name"), str):
+            return False
+        if require_known and obj["name"] not in (tool_names or set()):
+            return False
+        args = obj.get("arguments", {})
+        if isinstance(args, str):
+            args = _loads_lenient('{"name": "_", "arguments": ' + args + "}") or {}
+            args = args.get("arguments", {})
+        if not isinstance(args, dict):
+            args = {}
+        calls.append(ToolCall(id=f"call_{uuid.uuid4().hex[:12]}", function=obj["name"],
+                              arguments=args, type="function"))
+        return True
+
+    for m in TOOL_CALL_RE.finditer(text):
+        if add(m.group(1), require_known=False):
+            spans.append(m.span())
+    if not calls and tool_names:
+        unclosed = text.find("<tool_call>")
+        for a, b in _raw_objects(text):
+            if add(text[a:b], require_known=True):
+                spans.append((unclosed if 0 <= unclosed < a else a, b))
+    content = text
+    for a, b in sorted(spans, reverse=True):
+        content = content[:a] + content[b:]
+    for t in (*STRIP_TOKENS, "<tool_call>", "</tool_call>"):
         content = content.replace(t, "")
     return content.strip(), calls
 
@@ -214,7 +281,7 @@ class HFSteerAPI(ModelAPI):
             new = gen[b, n_in:]
             new = new[new != self.tok.pad_token_id]
             text = self.tok.decode(new, skip_special_tokens=False)
-            content, calls = _parse(text)
+            content, calls = _parse(text, {t.name for t in items[b][1]} if items[b][1] else None)
             n_prompt = int(attn[b].sum())
             outs.append(ModelOutput(
                 model=self.model_name,

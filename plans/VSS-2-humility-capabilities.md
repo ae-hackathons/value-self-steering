@@ -76,3 +76,4 @@ than a control") is a valid outcome.
 ## Log
 - 2026-12-07: created; ID VSS-2 reserved by the robustness session. Worktree and branch made.
 - 2026-12-07: agreed with Francisco: one humility dose; control norm matched to humility as applied; control-seeded chains added to core; other values moved to periphery.
+- 2026-12-07: control vectors built (branch commit ed250ed). VSS-3 copied them into its folder: if they are ever rebuilt, tell VSS-3 so it can recopy.

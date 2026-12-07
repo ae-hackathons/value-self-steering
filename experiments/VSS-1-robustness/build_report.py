@@ -174,6 +174,16 @@ handles += [plt.Line2D([], [], color="0.5", ls="--", label="placebo (grey band: 
 ax.legend(handles=handles, loc="lower right", fontsize=13, frameon=True)
 fig.tight_layout()
 fig.savefig("figures/take_rate_by_start.png", dpi=110, bbox_inches="tight")
+
+# README figure (not shown here): original and rerun pooled, 15 chains per value.
+pp = pd.DataFrame([{"value": v, **rate(pooled[pooled.seed == v])} for v in CIRCLE]).sort_values("rate").reset_index(drop=True)
+fig2, ax2 = plt.subplots(figsize=(12, 10))
+y2 = np.arange(len(pp))
+ax2.errorbar(pp.rate, y2, xerr=[pp.rate - pp.lo, pp.hi - pp.rate], fmt="o", color="black", ms=9, capsize=3)
+ax2.set_yticks(y2, [LABEL[v] for v in pp.value]); color_ticks(ax2, pp.value)
+ax2.set_xlim(-0.03, 1.03); ax2.set_xlabel("share of decided rounds in which the model applies a vector")
+ax2.set_title("How often the model steers itself, by starting value")
+fig2.tight_layout(); fig2.savefig("figures/take_rate_by_start_pooled.png", dpi=110, bbox_inches="tight"); plt.close(fig2)
 ''')
 
 md("""
@@ -283,7 +293,7 @@ c5 = pd.DataFrame([{"value": v, **{f"{k}_{m}": x for k, d in [("alone", alone), 
                                     for m, x in rate(d[d.seed == v]).items()}} for v in xs])
 c5 = c5.sort_values("alone_rate").reset_index(drop=True)
 
-ARM = {"alone": ("value alone (rerun)", "black", "o"),
+ARM = {"alone": ("value alone", "black", "o"),
        "ctl": ("+ personal safety (control)", "0.6", "s"),
        "hum": ("+ humility", "#b2182b", "D")}
 fig, ax = plt.subplots(figsize=(13, 11))

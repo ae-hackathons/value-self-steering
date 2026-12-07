@@ -7,7 +7,14 @@
       50% of neutral variance. Same pipeline, same kind of text, no value behind it.
       The draw is balanced on purpose: an unbalanced random draw over-represents some
       values, and its contrast picked up a cosine of ~+0.2 with humility.
-  control_random: a Gaussian random direction per layer.
+  control_random: an independent Gaussian random direction at each layer. Because these
+      are nearly orthogonal across layers, their additions do not build up through the
+      residual stream: the summed push over layers 16-24 is ~24, against ~66 for
+      humility, whose per-layer vectors point the same way (adjacent-layer cos ~0.93).
+      Kept for reference (VSS-3 uses it); not a fair size-only control.
+  control_random_coherent: ONE Gaussian random direction, used at every layer, so it
+      builds up like the story-based vectors (summed push ~72). The size-only control.
+      Drawn after the others, so they are unchanged by its addition.
 
 Size: hackday.drugs.library.load_library rescales every layer's vector to norm 4.0
 (multi mode) and then multiplies by the drug's default_scale. So humility as applied in
@@ -77,12 +84,16 @@ def main() -> None:
         report.append(f"L{L}: cos with humility {cos[TARGET]:+.3f}, "
                       f"largest |cos| with any value {cos[top]:+.3f} ({top})")
     print("\n".join(report))
+    r = torch.randn(acts.shape[-1], generator=g)
+    coherent = {L: r / r.norm() for L in layers}
 
     torch.save({
-        "emotion_vectors": {"control_shuffled": shuffled, "control_random": random_},
+        "emotion_vectors": {"control_shuffled": shuffled, "control_random": random_,
+                            "control_random_coherent": coherent},
         "descriptions": {"control_shuffled": "control: shuffled-story contrast",
-                         "control_random": "control: random direction"},
-        "default_scales": {"control_shuffled": target_scale, "control_random": target_scale},
+                         "control_random": "control: random direction per layer",
+                         "control_random_coherent": "control: one random direction, all layers"},
+        "default_scales": {n: target_scale for n in ("control_shuffled", "control_random", "control_random_coherent")},
         "extraction_layers": layers,
         "probe_layer": max(layers),
         "method": f"controls, unit vectors; default_scale = {TARGET}'s ({target_scale})",

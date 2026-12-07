@@ -17,7 +17,7 @@
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
 
-CONDITIONS=(none humility:1.0 control_shuffled:1.0 control_random:1.0)
+CONDITIONS=(none humility:1.0 control_shuffled:1.0 control_random:1.0 control_random_coherent:1.0)
 condition=${CONDITIONS[$SLURM_ARRAY_TASK_ID]}
 
 [[ -x .venv/bin/python ]] || { echo "no .venv: sbatch scripts/cluster/setup_env.sbatch"; exit 1; }

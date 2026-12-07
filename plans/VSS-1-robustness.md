@@ -1,4 +1,4 @@
-# VSS-1: Experiment: Do the iterated self-steering findings hold up under fresh chains and different prompt wording, and does humility stop an active loop?
+# VSS-1: Experiment: Do the iterated self-steering findings hold up under fresh chains, and does humility stop an active loop?
 
 **Status:** In Progress · **Owner:** Claude (session in the robustness worktree), reviewed by Francisco
 **Branch:** `robustness` (worktree `../self-steering-robustness`) · **PR:** none yet
@@ -7,7 +7,7 @@
 ## Question
 
 Are the README's findings properties of the model under value steering, or of the 5 chains per value
-we happened to sample and the exact prompt wording we used? And does humility stop a model that is
+we happened to sample? And does humility stop a model that is
 actively steering itself, which the original run could not test because the model chose when to
 apply humility?
 
@@ -26,31 +26,22 @@ The claims under test (README, "Findings"), and what counts as holding up:
 1. **Seed replicate.** The original config with fresh sampling: 19 values × 10 chains + 20 unseeded
    + 20 placebo chains, identical code. Pooled with the original, n = 15 per value; new vs original
    compared claim by claim.
-2. **Prompt wording.** Five variants, each 19 × 5 + 10 unseeded chains, otherwise identical:
-   - P1, P2, P3: meaning-preserving paraphrases of all prompts (system, reflection, decision,
-     reminder), also renaming the tools.
-   - S1: no reflection turn.
-   - S2: pass option listed before the apply option.
-   Full text of every variant: `experiments/VSS-1-robustness/prompt_variants.md` on the branch.
-   Since Appendix B of the original report already shows absolute rates depend on wording, the test
-   is whether the **relative** pattern (C2–C4) survives, not the absolute rates.
-3. **Humility on an active value.** Chains seeded with two vectors at dose 1.0 each, before round 1:
+2. **Humility on an active value.** Chains seeded with two vectors at dose 1.0 each, before round 1:
    - X + humility, for each of the other 18 values X, 10 chains each.
    - Control: X + `security_personal`, 10 chains each. `security_personal` is the value whose own
      seeded take rate (12%) is closest to unseeded (14%), so it tests whether *any* second vector
      lowers take rates (e.g. through degradation) rather than humility specifically. For
      X = `security_personal` the control cell is dropped.
-   Compared with X alone (the 15 chains from items 1 and the original run).
+   Compared with X alone (the 15 chains from item 1 and the original run).
 
 ## Plan
 
-1. Copy `experiments/iterated-self-steering/task.py` and `run_local.py` into the folder; add a
-   `prompt_variant` argument and multi-vector seeds (`seed="achievement+humility"`).
-2. Short local smoke test of each variant (a few chains, 2 rounds) to check the prompts render and
-   tool calls parse.
+1. Copy `experiments/iterated-self-steering/task.py` and `run_local.py` into the folder; add
+   multi-vector seeds (`seed_extra`).
+2. Short smoke test (2 chains, 2 rounds).
 3. Point the worktree at its own cluster folder (`projects/value-self-steering-robustness`, linking
    the existing `.venv` and `.env`), so syncs from other worktrees cannot change code under a queued job.
-4. Submit all runs in parallel (about 10 GPU-hours, ~1 h wall clock each on an H200; a few tens of
+4. Submit all runs in parallel (about 4 GPU-hours, ~1 h wall clock each on an H200; a few tens of
    dollars of Haiku judge calls).
 5. Analysis script, then `report.ipynb`.
 
@@ -72,3 +63,4 @@ Each of C1–C5 marked as holding, weakened or failing, with the evidence in the
   (85% -> 43%) drop out of the "nearly every round" group. C3 holds (3.2x, p = 0.0001; novelty and
   nature lead). C4 holds (7% of takes). C5 holds under control: X + humility 5% vs X alone 26% vs
   X + security_personal 19% (high-appetite X: 9% vs 66% vs 46%), though not zero.
+- 2026-12-07: prompt variants moved to their own plan, VSS-4 (Backlog). Drafting `report.ipynb`.

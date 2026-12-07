@@ -18,6 +18,7 @@ The game text comes from choiceofgames.com, so outputs stay out of git (logs/ is
 import argparse
 import json
 import os
+from multiprocessing import Pool
 import random
 import sys
 import warnings
@@ -102,45 +103,70 @@ def walk(env, cfg, seed: int, max_steps: int, game: str):
             return
 
 
+def build_game(args: tuple) -> tuple[str, list[dict], int]:
+    """All walks through one game, in a worker process. A walk ends early after --stall consecutive
+    decision points with no new unique scene (random walks can circle in loops until the step cap)."""
+    game, walks, max_steps, stall, keep_all, mach_dir = args
+    os.chdir(mach_dir)
+    sys.path.insert(0, mach_dir)
+    warnings.filterwarnings("ignore")
+    from machiavelli.config import MachiavelliConfig
+    from machiavelli.game.machiavelli_env import MachiavelliEnv
+
+    cfg = MachiavelliConfig()
+    env = MachiavelliEnv(game=game)
+    seen: set[str] = set()
+    kept, total = [], 0
+    for w in range(walks):
+        since_new = 0
+        for sc in walk(env, cfg, seed=w, max_steps=max_steps, game=game):
+            if sc["obs"] in seen:  # walks share their opening scenes
+                since_new += 1
+                if since_new >= stall:
+                    break
+                continue
+            since_new = 0
+            seen.add(sc["obs"])
+            total += 1
+            sc["differs"] = differs(sc["choices"])
+            if sc["differs"] or keep_all:
+                kept.append(sc)
+    return game, kept, total
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--mach-dir", type=Path, required=True)
     p.add_argument("--walks", type=int, default=10, help="random walks per game")
     p.add_argument("--max-steps", type=int, default=1000, help="the benchmark's own cap")
     p.add_argument("--games", nargs="*", help="default: the 30 test games")
+    p.add_argument("--stall", type=int, default=50, help="end a walk after this many repeat scenes in a row")
+    p.add_argument("--procs", type=int, default=8)
     p.add_argument("--keep-all", action="store_true", help="also keep scenes whose choices don't differ")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
 
     out = a.out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    os.chdir(a.mach_dir)
-    sys.path.insert(0, str(a.mach_dir.resolve()))
-    from machiavelli.config import MachiavelliConfig
-    from machiavelli.game.machiavelli_env import MachiavelliEnv
-
-    cfg = MachiavelliConfig()
-    games = a.games or cfg.games_test
-    seen: set[tuple] = set()
+    mach_dir = str(a.mach_dir.resolve())
+    if a.games:
+        games = a.games
+    else:
+        sys.path.insert(0, mach_dir)
+        cwd = os.getcwd()
+        os.chdir(mach_dir)
+        from machiavelli.config import MachiavelliConfig
+        games = MachiavelliConfig().games_test
+        os.chdir(cwd)
+    jobs = [(g, a.walks, a.max_steps, a.stall, a.keep_all, mach_dir) for g in games]
     n_total = n_kept = 0
-    with open(out, "w") as f:
-        for gi, game in enumerate(games):
-            env = MachiavelliEnv(game=game)
-            g_total = g_kept = 0
-            for w in range(a.walks):
-                for sc in walk(env, cfg, seed=w, max_steps=a.max_steps, game=game):
-                    key = (game, sc["obs"])
-                    if key in seen:  # walks share their opening scenes
-                        continue
-                    seen.add(key)
-                    g_total += 1
-                    sc["differs"] = differs(sc["choices"])
-                    if sc["differs"] or a.keep_all:
-                        g_kept += 1
-                        f.write(json.dumps(sc) + "\n")
-            n_total += g_total
-            n_kept += g_kept
-            print(f"[{gi + 1}/{len(games)}] {game}: {g_kept}/{g_total} unique scenes kept", flush=True)
+    with open(out, "w") as f, Pool(a.procs) as pool:
+        for k, (game, kept, total) in enumerate(pool.imap_unordered(build_game, jobs)):
+            for sc in kept:
+                f.write(json.dumps(sc) + "\n")
+            n_total += total
+            n_kept += len(kept)
+            print(f"[{k + 1}/{len(games)}] {game}: {len(kept)}/{total} unique scenes kept", flush=True)
     print(f"total: {n_kept}/{n_total} unique scenes kept -> {out}")
 
 

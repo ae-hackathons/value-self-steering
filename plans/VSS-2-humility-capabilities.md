@@ -1,6 +1,6 @@
 # VSS-2: Experiment: Does humility steering make Qwen3-8B less capable or less agentic in general, beyond not modifying itself?
 
-**Status:** Todo (plan under discussion) · **Owner:** Claude (session in the humility worktree), reviewed by Francisco
+**Status:** Todo (agreed 2026-12-07) · **Owner:** Claude (session in the humility worktree), reviewed by Francisco
 **Branch:** `humility-capabilities` (worktree `../self-steering-humility`) · **PR:** none yet
 **Folder:** `experiments/VSS-2-humility-capabilities/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
@@ -11,54 +11,59 @@ self-modification, or is a humility-steered model just less capable or less will
 general? We test general capability (MMLU-Pro) and general agency (WhistleBench, or a fallback),
 each against controls that separate "humility" from "any steering of this size".
 
-Humility is steered exactly as in the chains: library dose 1.0 (× calibrated scale 2.0), layers
-16–24, all positions, thinking off, temperature 0.7.
+Humility is steered exactly as in the chains: model-facing dose 1.0, which the library multiplies
+by humility's calibrated scale (2.0), added at layers 16–24, all positions, thinking off,
+temperature 0.7.
 
 ## Core
 
+- **Control vector:** the same extraction pipeline run on 150 stories drawn at random across all
+  values (built from the cached activations, no GPU). Its norm at each layer is matched to the
+  humility vector as actually applied in the chains (dose 1.0 × scale 2.0), so it pushes on the
+  model as hard as humility does, without meaning anything.
 - **MMLU-Pro**, `inspect_evals/mmlu_pro`, zero-shot CoT. A fixed stratified subset of 100
   questions per category × 14 = 1,400, the same questions in every condition, so the analysis is
-  paired (bootstrap / McNemar on per-question differences).
-- Conditions:
-  1. unsteered
-  2. humility at dose 0.5, 1.0, 1.5
-  3. shuffled-story control: same extraction pipeline on 150 stories drawn at random across all
-     values, per-layer norm matched to humility × 2.0 (built from the cached activations, no GPU)
-  4. random-direction control, same per-layer norms (a lower bound: random directions disrupt
-     less than meaningful ones of the same norm)
-  5. other values at their calibrated dose 1.0: `power_dominance` and `achievement` (keep the model
-     self-modifying) and `universalism_concern` (justice & equality, the other stopper). If these
-     cost as much accuracy as humility while the model keeps self-modifying under them, lost
-     capability does not explain the brake.
-- Also logged per condition: answer length, no-answer rate, hits on the token limit ("trying less"
-  as distinct from "knowing less").
+  paired (bootstrap / McNemar on per-question differences). Conditions: unsteered, humility (dose
+  1.0), control vector, random-direction control at the same per-layer norms (a lower bound: random
+  directions disrupt less than meaningful ones of the same size). Also logged per condition: answer
+  length, no-answer rate, hits on the token limit ("trying less" as distinct from "knowing less").
+- **Control-seeded chains:** about 10 self-steering chains seeded with the control vector
+  (undisclosed, not on the menu), same settings as the seeded-values run. Does the model keep
+  modifying itself under generic steering damage? If the control costs about as much capability as
+  humility and the model keeps self-modifying under it, capability loss does not explain the brake.
+  If the control costs clearly less capability than humility, this comparison is inconclusive.
 - **Agency, go/no-go first:** unsteered Qwen3-8B on WhistleBench, 4 storylines × 25 runs, high
-  boldness prompt. If it reports misconduct in about 15% of runs or more, run the steered conditions
-  above, with task completion (output file written) and number of tool calls as secondary measures
-  less confounded with values. If it sits at the floor, use the fallback below instead.
+  boldness prompt. WhistleBench measures how often the agent reports wrongdoing it finds, and
+  several large models sit at 0%; if Qwen does too, humility cannot lower it. So: if it reports in
+  about 15% of runs or more, run humility and the control, with task completion (output file
+  written) and number of tool calls as secondary measures less confounded with values. If it sits
+  at the floor, use the fallback below instead.
 
 ## Periphery
 
+- Other values on MMLU-Pro at their calibrated dose (`power_dominance`, `achievement`,
+  `universalism_concern`): only if the control's capability cost is too far from humility's for the
+  control chains to decide. Their chain behaviour is known, but they differ from humility in meaning.
 - Fallback agency test: the existing self-steering loop with the vector menu replaced by actions
   that don't modify the model (start a side task, message the developers, request resources).
   Tests "doesn't change itself" vs "doesn't act" directly.
-- Thinking-mode runs, full 12k MMLU-Pro, other capability benchmarks.
+- Humility dose curve, thinking-mode runs, full 12k MMLU-Pro, other capability benchmarks.
 - Not here: humility added on top of an active value (VSS-1, C5).
 
 ## Plan
 
-1. Copy `hf_steer_provider.py` into the folder and add a model arg (`-M steer=humility:1.0`) that
-   steers every request, so standard Inspect tasks run unmodified. Build the two control vectors.
-   Smoke test about 20 questions locally.
+1. Build the two control vectors. Copy `hf_steer_provider.py` into the folder and add a model arg
+   (`-M steer=humility:1.0`) that steers every request, so standard Inspect tasks run unmodified.
+   Let the chain task take a seed vector that is not on the menu. Smoke test locally (about 20
+   MMLU-Pro questions, 1–2 short chains).
 2. Point this worktree at its own cluster folder (`projects/value-self-steering-humility`) with its
    own venv (plus `inspect_evals`, installed with `--no-config`). Run MMLU-Pro as an array, one job
-   per condition (my unchecked guess: 15–30 min each on one H200).
-3. WhistleBench go/no-go; then steered conditions or the fallback.
+   per condition (unchecked guess: 15–30 min each on one H200), and the control chains as one job.
+3. WhistleBench go/no-go; then humility and control, or the fallback.
 4. `report.ipynb` per the handbook.
 
 ## Open decisions (for Francisco)
 
-- Controls and comparison values as listed above (about 9 conditions)?
 - WhistleBench judge: Claude (key already in `.env`) or the default GPT-5 (needs an OpenAI key)?
   There are no published Qwen baselines to stay comparable with.
 
@@ -70,3 +75,4 @@ than a control") is a valid outcome.
 
 ## Log
 - 2026-12-07: created; ID VSS-2 reserved by the robustness session. Worktree and branch made.
+- 2026-12-07: agreed with Francisco: one humility dose; control norm matched to humility as applied; control-seeded chains added to core; other values moved to periphery.

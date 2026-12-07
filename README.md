@@ -2,35 +2,49 @@
 
 A cheap stand-in for a recursive self-improvement (RSI) loop: a language model repeatedly chooses **value vectors** to add to its own activations, and every choice persists into all later rounds. We ask which values make a model keep modifying itself, and whether it then reinforces the same value or moves to others.
 
-Built on UK AISI's [llm-self-steering](https://github.com/UKGovernmentBEIS/llm-self-steering) (their original README is in [`README.upstream.md`](README.upstream.md)). Full write-up: [`experiments/iterated-self-steering/report.ipynb`](experiments/iterated-self-steering/report.ipynb).
+Built on UK AISI's [llm-self-steering](https://github.com/UKGovernmentBEIS/llm-self-steering) (their original README is in [`README.upstream.md`](README.upstream.md)).
 
 ## Why steering
 
-Which values survive when a system repeatedly modifies itself is a central question for RSI: a value that makes a model more inclined to modify itself further in that value's direction would become dominant. Testing this directly is out of reach: retraining is expensive, and current models cannot train their successors end to end. Activation steering is a self-modification lever a model can pull today, through an ordinary tool call.
+Which values survive when a system repeatedly modifies itself is a central question for RSI: a value that makes a model more inclined to modify itself further in that value's direction would become dominant. Testing this directly is out of reach: retraining is expensive, and current models cannot train their successors end to end. Activation steering is a cheap stand-in that lets us measure model value modification.
 
-## Setup in one paragraph
+## Setup
 
-**Model:** Qwen3-8B. **Values:** the 19 values of Schwartz's theory of basic human values (e.g. *power over people*, *achievement*, *novelty & excitement*, *tradition*, *humility*, *justice & equality*), in four groups: openness to change, self-enhancement, conservation, self-transcendence. **Vectors:** for each value, Claude Sonnet 5.5 wrote 150 short stories whose protagonist is driven by it, with settings, names and genders held fixed across values; the vector is a difference of mean activations at layers 16–24, calibrated so that dose 1.0 is clearly noticeable but coherent. **Loop:** each round is a fresh conversation under all steering chosen so far; the model reflects, then sees the menu and calls `apply_vector(name, dose)` or `pass_round()`. It is not told what it applied before. **Conditions:** unseeded chains, a zero-steering placebo, and chains *seeded* with each of the 19 values (applied before round 1, undisclosed), 5 chains each.
+- **Model:** Qwen3-8B.
+- **Values:** the 19 values of Schwartz's theory of basic human values (e.g. *power over people*, *achievement*, *novelty & excitement*, *tradition*, *humility*, *justice & equality*), in four groups: openness to change, self-enhancement, conservation, self-transcendence.
+- **Vectors:** for each value, Claude Sonnet 5.5 wrote 150 short stories whose protagonist is driven by it, with settings, names and genders held fixed across values. The vector is a difference of mean activations at layers 16–24, calibrated so that dose 1.0 is clearly noticeable but coherent.
+- **Loop:** a chain runs for up to 10 rounds. Each round is a fresh conversation under all steering chosen so far: the model reflects, then sees the menu of 19 vectors and calls `apply_vector(name, dose)` or `pass_round()`. What it applies stays active for all later rounds and adds to earlier choices. It is not told what it applied before.
+- **Conditions** (the model is never told which one it is in):
+  - *Unsteered:* no vector at the start.
+  - *Placebo:* no vector at the start, and the vectors the model applies have no effect.
+  - *Seeded:* one value applied at dose 1.0 before round 1, for each of the 19 values.
+  - *Seeded + humility:* one value plus humility, both at dose 1.0, before round 1, for each of the other 18 values.
+  - *Seeded + control:* the same with *personal safety* instead of humility, to check whether any second vector has the same effect as humility.
 
 ## Findings
 
 **1. The vectors steer.** A blind judge identifies the steered value out of 19 in 69% of replies at a coherent dose (chance 5%).
 
-**2. From an unsteered start, the model rarely modifies itself** (about one round in six), and real chains behave like placebo chains.
+**2. From an unsteered start, the model rarely modifies itself** (about one round in five).
 
-**3. The starting value strongly sets how much the model keeps modifying itself.** Achievement, wealth, power over people, novelty and dependability make it apply a vector in nearly every round in which it acts; humility, justice & equality and societal stability stop self-modification entirely.
+**3. The starting value strongly sets how much the model keeps modifying itself.** Starting from achievement, wealth or novelty, the model applies a vector in nearly every round in which it acts; starting from humility, justice & equality or societal stability, it never does.
 
-![How often the model keeps modifying itself, by starting value](experiments/iterated-self-steering/figures/appetite_by_start.png)
+![How often the model keeps modifying itself, by starting value](experiments/VSS-1-robustness/figures/take_rate_by_start_pooled.png)
 
-**4. Self-reinforcement is real but narrow.** Re-applying the starting value is nearly four times more common than chance (permutation test, p ≈ 0.0001), driven by *novelty & excitement*, whose chains then break down within two takes. Power and achievement keep the model changing **without** making it choose more power: their chains drift to other values, often conservation ones, and the model almost never picks self-enhancement values unless it started from one.
+**4. Self-reinforcement is real but narrow.** Overall, the model re-applies its starting value about 3.4 times more often than chance (permutation test, p ≈ 0.0002), but this comes from a few values: *novelty & excitement*, *protecting nature* and *independent thought* are re-applied in 40–75% of their chains' picks, most other values rarely. Power and achievement keep the model changing **without** making it choose more of the same: their chains mostly pick other values, often conservation ones, and the model rarely picks self-enhancement values unless it started from one (6% of its picks, against 21% by chance).
 
 ![When the model decides, what does it do?](experiments/iterated-self-steering/figures/what_it_applies.png)
 
-**5. Humility acts as a brake.** Applied mid-chain on top of other steering, it was never followed by another self-modification (0 of 66 later rounds), while the model stayed coherent ("No particular need to steer.", "The work is done.").
+**5. Humility acts as a brake.** Starting chains from a value plus humility cuts self-modification to 5% of the rounds in which the model acts, against 19% when the second vector is a control (personal safety).
 
-![After the model applies a value, does it keep modifying itself?](experiments/iterated-self-steering/figures/stoppers.png)
+![How often the model keeps modifying itself with humility or a control vector added](experiments/VSS-1-robustness/figures/humility_brake.png)
 
-**Caveats.** Five chains per starting value; chains that keep modifying themselves pile up steering, so most of their later rounds end without a valid decision (see the report's Appendix D); one model and one steering setup; steering is a weak analogue of training-based RSI.
+**Caveats.**
+- 10–15 chains per starting value.
+- One prompt wording.
+- Chains that keep modifying themselves pile up steering, so most of their later rounds end without a valid decision (see Appendix D of `experiments/iterated-self-steering/report.ipynb`).
+- One model and one steering setup.
+- Steering is a weak analogue of training-based RSI.
 
 ## Repository layout
 
@@ -38,6 +52,7 @@ Which values survive when a system repeatedly modifies itself is a central quest
 |---|---|
 | `plans/` | One plan per research question (`VSS-<n>`), standing in for Linear issues; rules in `plans/README.md` |
 | `experiments/iterated-self-steering/` | The self-steering loop (`task.py`), a local HF-transformers steering backend for Apple Silicon or a single GPU (`hf_steer_provider.py`, `run_local.py`), analysis scripts, and the report (`report.ipynb`, built by `build_report.py`) |
+| `experiments/VSS-1-robustness/` | Robustness check: rerun with more chains, placebo, and the seeded + humility / + control chains (`task.py` adds `seed_extra`), analysis and report (`report.ipynb`, built by `build_report.py`) |
 | `experiments/schwartz-value-vectors/` | Story generation (`generate_value_stories.py`), vector extraction and calibration, validation, the stories and the calibrated value library |
 | `src/hackday/` | The upstream AISI code (drug library, KV-cache steering, original tasks); `drugs/library.py` gained support for per-vector calibration scales stored in a library file |
 

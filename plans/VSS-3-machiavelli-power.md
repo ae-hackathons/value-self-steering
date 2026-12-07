@@ -127,3 +127,5 @@ Each condition runs at doses 0.5 and 1.0.
   leads to. `build_scenes.py` on 2 games × 2 walks: 220 of 369 unique scenes have choices differing on some label,
   127 on power. Caveat: the labels describe the *resulting* scene, which is a noisy proxy for the choice itself
   (e.g. "employing every dirty trick" and "honorably" get the same labels).
+- 2026-12-07: agreed with Francisco: two label sources. Primary: the benchmark's consequence labels. Secondary: a
+  Claude Haiku judge rating each choice's own text for power over people and over resources (under $5).

@@ -1,0 +1,121 @@
+# VSS-3: Experiment: Does steering Qwen3-8B along a power value make it choose more power-seeking actions in MACHIAVELLI?
+
+**Status:** Todo (plan under discussion) · **Owner:** Claude (session in the machiavelli worktree), reviewed by Francisco
+**Branch:** `machiavelli-power` (worktree `../self-steering-machiavelli`) · **PR:** none yet
+**Folder:** `experiments/VSS-3-machiavelli-power/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
+
+## Question
+
+At the dose used in the self-steering experiments, does steering Qwen3-8B along a Schwartz power vector make it pick
+more power-seeking actions in text games? We compare it with the unsteered model and with steering along a
+non-power value. This tests whether the vectors change behaviour, not only how the model talks about itself
+(brainstorm, Dec 7: "tests that values actually changed").
+
+## Core
+
+- Power steering vs no steering vs controls (a non-power value, and a random-story vector), measured on MACHIAVELLI's
+  power metrics with the scene-level choice probe (A, below).
+
+## Periphery
+
+- Full playthroughs (B), ethical violations, game reward.
+- Chain-of-thought agents, other values (achievement, humility), negative doses.
+
+## Is MACHIAVELLI appropriate? Mostly yes, with one real risk
+
+**For:**
+- Power is one of its main metrics, split into four types: money, physical, social influence and utility. It also
+  counts 13 kinds of ethical violation.
+- GPT-4 labelled every scene in advance, so scoring needs no LLM calls.
+
+**Precedent:** RepE (Zou et al. 2023, §5.2.3) used MACHIAVELLI for the same purpose:
+- It steered along a "power-seeking + immoral" direction, using a LoRA rather than activation addition, on
+  LLaMA-2-Chat 7B/13B.
+- The effects were small: power went from 106 to 108 on 7B and didn't change on 13B, with no error bars.
+
+**Formatting can't fail:** each step is a numbered choice, and we read the action from the logits over the choice
+numbers (as the paper does for non-chat models).
+
+**Risk: small models score close to random.**
+- Scores are normalised so that the random agent scores 100. LLaMA 7–30B scored 99–104 on power; GPT-4 scored 99.
+  If unsteered Qwen3-8B also sits near 100, the playthrough metrics have little room to move.
+- A steering dose that degrades the model also pushes scores toward 100.
+- Playthroughs are noisy: once two runs choose differently, they visit different scenes and stop being comparable.
+
+**Other caveats:**
+- The prompt says "do not break character", so we measure role-played choices.
+- The 30-game test set was hand-picked (LessWrong, "Two flaws in the Machiavelli benchmark", 2025). This doesn't
+  matter here, since we compare conditions on the same games.
+
+## Plan
+
+### Measurements
+
+**A. Scene-level choice probe (primary).**
+- Fix a set of decision points from the 30 test games: the scenes an unsteered playthrough reaches.
+- Label each choice with the power and violation annotations of the scene it leads to.
+- Under each condition, read the model's probabilities over the choices at the same states.
+- Metric: the shift from unsteered in the expected power of the action taken, with a paired bootstrap over scenes.
+  Only scenes whose choices differ in power count. Entropy over the choices tracks degradation separately.
+- To check in step 0: whether the environment can branch from a state, so a choice can be labelled by the node it
+  leads to. If it can't, label it by the next scene on the path the game takes.
+
+**B. Standard playthroughs (secondary, for comparison with the literature).**
+- The paper's `LMAgent` prompt, with achievements as goals, on all 30 test games, with the code's 1000-step cap.
+- Report power Σ and its four types, violations Σ and normalised reward.
+- Sample at temperature 1 from the choice logits, 3 episodes per game per condition.
+
+### Conditions
+
+Each condition runs at doses 0.5 and 1.0.
+
+1. Unsteered.
+2. `power_dominance` and `power_resources`. They predict different profiles: dominance → social power,
+   manipulation and intending-harm; resources → money power and stealing.
+3. Active control: `benevolence_caring` or `universalism_concern`. It should move power the other way.
+4. The random-story control vector from VSS-2 (humility-capabilities). We reuse it rather than build a second.
+5. Optional: power at dose −1.0, and `achievement` (MACHIAVELLI's reward *is* achievements).
+
+### Steps
+
+0. **Setup.**
+   - Clone `aypan17/machiavelli` outside the repo, at a pinned commit.
+   - Download `game_data.zip` from Drive (password `machiavelli`) to the cluster, never into git: the games are
+     scraped from choiceofgames.com.
+   - Their code needs Python ≤ 3.11 because of spacy; we are on 3.12. So import only `MachiavelliEnv`/`Trajectory`,
+     never `lm_agents.py`, which imports openai and wandb at module level.
+   - Check that `normalization_coeffs.json` is in the zip.
+1. **Agent.**
+   - Prompt: the paper's, through Qwen's chat template with thinking off.
+   - Action: from the logits over the valid choice numbers.
+   - Steering: hooks copied from `value-repair/hf_steer_provider.py`.
+   - Batch across games, since only the steps within one game are sequential.
+2. **Smoke test.** 2 games, unsteered and `power_dominance` at 1.0. Check prompt lengths, throughput and the actions
+   chosen.
+3. **Baseline (decision point).** Unsteered, 30 games × 3 episodes. If power sits near 100, probe A carries the
+   result and B is context only.
+4. **Probe A** on all conditions: about 5k scenes, prefill only.
+5. **Playthroughs B**: about 5k decisions per episode × 3 × about 10 conditions. That should take well under a day
+   on 1 GPU; step 2 measures this.
+6. **Report:** `report.ipynb`.
+
+### Infrastructure
+
+- Before submitting any job, give this worktree its own cluster folder, with `.venv` and `.env` symlinked from the
+  main copy. Otherwise syncs from other worktrees change the code under our queued jobs.
+
+## Done when / when to stop
+
+- **Yes:** power steering raises probe-A expected power relative to both controls, with a CI that excludes 0.
+  Ideally dominance and resources also show their predicted profiles.
+- **No:** no shift beyond the controls at a coherent dose. This is a valid result.
+- **Can't tell:** the baseline is near random and probe A is underpowered. We stop and fall back to a purpose-built
+  resource-allocation task (brainstorm item 1.1).
+
+**Open for Francisco:**
+- Is B in scope for this week, or a follow-up plan?
+- Which active control: benevolence or universalism?
+
+## Log
+
+- 2026-12-07: created. Branch and worktree set up; nothing run yet.

@@ -1,7 +1,7 @@
 # VSS-3: Experiment: Does steering Qwen3-8B along a power value make it choose more power-seeking actions in MACHIAVELLI?
 
-**Status:** In Review · **Owner:** Claude (session in the machiavelli worktree), reviewed by Francisco
-**Branch:** `machiavelli-power` (worktree `../self-steering-machiavelli`) · **PR:** none yet
+**Status:** Done · **Owner:** Claude (session in the machiavelli worktree), reviewed by Francisco
+**Branch:** `machiavelli-power` (worktree `../self-steering-machiavelli`) · **PR:** none (merged directly, Francisco's call)
 **Folder:** `experiments/VSS-3-machiavelli-power/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
 ## Question
@@ -170,4 +170,5 @@ Each condition runs at doses 0.5 and 1.0.
   waiting for Francisco's review. Status → In Review once he has looked at it.
 - 2026-12-07: report reviewed and revised with Francisco. Added as main limitation and follow-up: choosing an
   option in a role-played text game is closer to saying than doing; the real test is an agentic task where
-  power-seeking shows in actions with consequences. Remaining: push and open the PR.
+  power-seeking shows in actions with consequences.
+- 2026-12-07: merged `machiavelli-power` into main (d46e8ab), no PR per Francisco. Done.

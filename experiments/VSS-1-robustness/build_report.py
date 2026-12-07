@@ -173,6 +173,7 @@ handles += [plt.Line2D([], [], color="0.5", ls="--", label="placebo (grey band: 
             plt.Line2D([], [], color="0.2", ls=":", lw=2, label="unsteered, rerun")]
 ax.legend(handles=handles, loc="lower right", fontsize=13, frameon=True)
 fig.tight_layout()
+fig.savefig("figures/take_rate_by_start.png", dpi=110, bbox_inches="tight")
 ''')
 
 md("""
@@ -296,6 +297,7 @@ ax.set_xlim(-0.03, 1.03); ax.set_xlabel("share of decided rounds in which the mo
 ax.set_title("How often the model steers itself, with a second vector added")
 ax.legend(loc="lower right", fontsize=13, frameon=True)
 fig.tight_layout()
+fig.savefig("figures/humility_brake.png", dpi=110, bbox_inches="tight")
 
 xs17 = [v for v in xs if v != "security_personal"]
 summary = []

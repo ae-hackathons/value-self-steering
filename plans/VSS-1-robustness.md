@@ -64,3 +64,4 @@ Each of C1–C5 marked as holding, weakened or failing, with the evidence in the
   nature lead). C4 holds (7% of takes). C5 holds under control: X + humility 5% vs X alone 26% vs
   X + security_personal 19% (high-appetite X: 9% vs 66% vs 46%), though not zero.
 - 2026-12-07: prompt variants moved to their own plan, VSS-4 (Backlog). Drafting `report.ipynb`.
+- 2026-12-07: draft `report.ipynb` on branch `robustness` (commit e0d8d62), awaiting Francisco's review.

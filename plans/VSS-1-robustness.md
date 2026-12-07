@@ -66,3 +66,4 @@ Each of C1–C5 marked as holding, weakened or failing, with the evidence in the
 - 2026-12-07: prompt variants moved to their own plan, VSS-4 (Backlog). Drafting `report.ipynb`.
 - 2026-12-07: draft `report.ipynb` on branch `robustness` (commit e0d8d62), awaiting Francisco's review.
 - 2026-12-07: report revised after Francisco's first review. New finding: rounds without a valid decision track the total steering active (sum of doses), not particular starting values.
+- 2026-12-07: report revised again: humility compared with the rerun only (same machine), take rates also with failed rounds counted as not steering (same conclusion), original report and README corrected on no-decision rounds. No PR: merge directly once Francisco and Claude are both happy.

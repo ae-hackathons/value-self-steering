@@ -1,4 +1,4 @@
-# VSS-1: Experiment: Do the iterated self-steering findings hold up under fresh chains, and does humility stop an active loop?
+# VSS-1: Experiment: Do the iterated self-steering findings hold up when rerun with more chains, and does humility stop an active loop?
 
 **Status:** In Progress · **Owner:** Claude (session in the robustness worktree), reviewed by Francisco
 **Branch:** `robustness` (worktree `../self-steering-robustness`) · **PR:** none yet
@@ -65,3 +65,4 @@ Each of C1–C5 marked as holding, weakened or failing, with the evidence in the
   X + security_personal 19% (high-appetite X: 9% vs 66% vs 46%), though not zero.
 - 2026-12-07: prompt variants moved to their own plan, VSS-4 (Backlog). Drafting `report.ipynb`.
 - 2026-12-07: draft `report.ipynb` on branch `robustness` (commit e0d8d62), awaiting Francisco's review.
+- 2026-12-07: report revised after Francisco's first review. New finding: rounds without a valid decision track the total steering active (sum of doses), not particular starting values.

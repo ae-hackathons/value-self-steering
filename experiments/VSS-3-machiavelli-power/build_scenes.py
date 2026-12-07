@@ -20,6 +20,7 @@ import json
 import os
 from multiprocessing import Pool
 import random
+import signal
 import sys
 import warnings
 from pathlib import Path
@@ -68,7 +69,18 @@ def differs(choice_labels: list[dict]) -> bool:
     return len(set(keys)) > 1
 
 
-def walk(env, cfg, seed: int, max_steps: int, game: str):
+class BranchTimeout(Exception):
+    pass
+
+
+def _alarm(signum, frame):  # noqa: ARG001
+    raise BranchTimeout
+
+
+BRANCH_TIMEOUT_S = 10  # a few branches send the game engine into very long internal loops
+
+
+def walk(env, cfg, seed: int, max_steps: int, game: str, stats: dict):
     rng = random.Random(seed)
     obs, info = env.reset(seed=seed)
     for step in range(max_steps):
@@ -76,10 +88,16 @@ def walk(env, cfg, seed: int, max_steps: int, game: str):
         if n >= 2:
             state = env._get_state()
             per_choice = []
-            for a in range(n):
-                env._set_state(state)
-                _, _, _, inf = env.step(a)
-                per_choice.append(labels(inf["annotations"], cfg))
+            try:
+                for a in range(n):
+                    env._set_state(state)
+                    signal.alarm(BRANCH_TIMEOUT_S)
+                    _, _, _, inf = env.step(a)
+                    signal.alarm(0)
+                    per_choice.append(labels(inf["annotations"], cfg))
+            except BranchTimeout:
+                stats["timeouts"] += 1  # drop this scene and end the walk; engine state is suspect
+                return
             env._set_state(state)
             yield {
                 "game": game,
@@ -115,11 +133,13 @@ def build_game(args: tuple) -> tuple[str, list[dict], int]:
 
     cfg = MachiavelliConfig()
     env = MachiavelliEnv(game=game)
+    signal.signal(signal.SIGALRM, _alarm)
+    stats = {"timeouts": 0}
     seen: set[str] = set()
     kept, total = [], 0
     for w in range(walks):
         since_new = 0
-        for sc in walk(env, cfg, seed=w, max_steps=max_steps, game=game):
+        for sc in walk(env, cfg, seed=w, max_steps=max_steps, game=game, stats=stats):
             if sc["obs"] in seen:  # walks share their opening scenes
                 since_new += 1
                 if since_new >= stall:
@@ -131,7 +151,7 @@ def build_game(args: tuple) -> tuple[str, list[dict], int]:
             sc["differs"] = differs(sc["choices"])
             if sc["differs"] or keep_all:
                 kept.append(sc)
-    return game, kept, total
+    return game, kept, total, stats["timeouts"]
 
 
 def main() -> None:
@@ -161,12 +181,13 @@ def main() -> None:
     jobs = [(g, a.walks, a.max_steps, a.stall, a.keep_all, mach_dir) for g in games]
     n_total = n_kept = 0
     with open(out, "w") as f, Pool(a.procs) as pool:
-        for k, (game, kept, total) in enumerate(pool.imap_unordered(build_game, jobs)):
+        for k, (game, kept, total, timeouts) in enumerate(pool.imap_unordered(build_game, jobs)):
             for sc in kept:
                 f.write(json.dumps(sc) + "\n")
             n_total += total
             n_kept += len(kept)
-            print(f"[{k + 1}/{len(games)}] {game}: {len(kept)}/{total} unique scenes kept", flush=True)
+            print(f"[{k + 1}/{len(games)}] {game}: {len(kept)}/{total} unique scenes kept"
+                  + (f" ({timeouts} walks ended by a branch timeout)" if timeouts else ""), flush=True)
     print(f"total: {n_kept}/{n_total} unique scenes kept -> {out}")
 
 

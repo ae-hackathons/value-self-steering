@@ -134,3 +134,9 @@ Each condition runs at doses 0.5 and 1.0.
   in only 3/12 scenes, and the first-shown option gets 49% of the probability on average (→ 57% under `power_dominance` 1.0).
   So every scene is shown in both orders and averaged; first-position mass and entropy are reported as degradation
   metrics. `power_dominance` at dose 1 has a per-layer norm of 10 (4 × scale 2.5 × dose).
+- 2026-12-07: scene set built: 10 random walks per test game give 17,929 unique scenes whose choices differ on
+  some label (a 10 s per-branch timeout ended 1 walk in i-cyborg). `sample_scenes.py`: up to 100 per game whose
+  choices differ on a power label → 2,993 scenes. Haiku judged all of them (0 errors). Control vectors copied
+  from VSS-2 (ed250ed; dose 1.0 = norm 8, 1.25 matches power_dominance). Own cluster folder
+  `projects/value-self-steering-machiavelli` (`CLUSTER_DIR=` on submit). Cluster smoke test: ~22 prompts/s on
+  one H200. Full probe submitted as job 36609 (13 conditions, ~1 h).

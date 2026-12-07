@@ -129,3 +129,8 @@ Each condition runs at doses 0.5 and 1.0.
   (e.g. "employing every dirty trick" and "honorably" get the same labels).
 - 2026-12-07: agreed with Francisco: two label sources. Primary: the benchmark's consequence labels. Secondary: a
   Claude Haiku judge rating each choice's own text for power over people and over resources (under $5).
+- 2026-12-07: probe smoke test (local MPS, 12–24 scenes from 2 games, ~2 s per prompt). All probability lands on
+  valid choice digits. Strong position bias: unsteered, the top choice agrees between original and reversed order
+  in only 3/12 scenes, and the first-shown option gets 49% of the probability on average (→ 57% under `power_dominance` 1.0).
+  So every scene is shown in both orders and averaged; first-position mass and entropy are reported as degradation
+  metrics. `power_dominance` at dose 1 has a per-layer norm of 10 (4 × scale 2.5 × dose).

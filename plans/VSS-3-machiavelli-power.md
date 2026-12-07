@@ -166,3 +166,5 @@ Each condition runs at doses 0.5 and 1.0.
     is exploratory; its consistency across measures is the main evidence.
   - Answer to the question so far: no, steering along power values does not make Qwen3-8B choose more
     power-seeking actions in MACHIAVELLI scenes; achievement steering does.
+- 2026-12-07: report written (`experiments/VSS-3-machiavelli-power/report.ipynb`, built by `build_report.py`),
+  waiting for Francisco's review. Status → In Review once he has looked at it.

@@ -118,9 +118,12 @@ def load(run: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def rate(df: pd.DataFrame, n_boot: int = 5000) -> dict:
-    """Take rate over decided rounds with a 95% chain-level bootstrap CI, plus the no-decision share."""
-    d = df[df.decision != "none"]
+def rate(df: pd.DataFrame, n_boot: int = 5000, all_rounds: bool = False) -> dict:
+    """Take rate with a 95% chain-level bootstrap CI, plus the no-decision share.
+
+    By default over decided rounds; with all_rounds=True, rounds without a decision count as not steering.
+    """
+    d = df if all_rounds else df[df.decision != "none"]
     out = {"none_share": (df.decision == "none").mean() if len(df) else np.nan, "n": len(d)}
     if d.empty:
         return {**out, "rate": np.nan, "lo": np.nan, "hi": np.nan}
@@ -177,7 +180,7 @@ md("""
 
 **What it means.**
 - **Unsteered chains still rarely steer themselves, about as often as placebo chains:** 21% of decided rounds in the rerun's unsteered chains against 14% for placebo, with overlapping intervals (original: 14%). Finding 1 holds.
-- **The ranking of starting values replicates almost exactly** (Spearman rho = 0.95 across the 19 values). The values at the bottom stay at zero: *humility*, *justice & equality* and *societal stability* led to no self-steering in any of about 300 decided rounds in the rerun.
+- **The ranking of starting values replicates almost exactly** (Spearman rho = 0.95 across the 19 values; 0.89 when leaving out the four values that sit at 0% or 100% in both runs). The values at the bottom stay at zero: *humility*, *justice & equality* and *societal stability* led to no self-steering in any of about 300 decided rounds in the rerun.
 - **The top group shrinks.** *Achievement*, *wealth & resources* and *novelty & excitement* still lead to self-steering in nearly every decided round (100%, 96% and 83%). But ***power over people* drops from 94% to 35%** and ***dependability* from 85% to 43%**: still above unsteered chains, but mid-range rather than at the top. In the original these two numbers rested on only 18 and 13 decided rounds.
 """)
 
@@ -273,13 +276,13 @@ md("""
 """)
 
 code('''
-alone, hum, ctl = pooled, D["humility"], D["control"]
+alone, hum, ctl = rerun, D["humility"], D["control"]
 xs = [v for v in CIRCLE if v != "humility"]
 c5 = pd.DataFrame([{"value": v, **{f"{k}_{m}": x for k, d in [("alone", alone), ("hum", hum), ("ctl", ctl)]
                                     for m, x in rate(d[d.seed == v]).items()}} for v in xs])
 c5 = c5.sort_values("alone_rate").reset_index(drop=True)
 
-ARM = {"alone": ("value alone (15 chains)", "black", "o"),
+ARM = {"alone": ("value alone (rerun)", "black", "o"),
        "ctl": ("+ personal safety (control)", "0.6", "s"),
        "hum": ("+ humility", "#b2182b", "D")}
 fig, ax = plt.subplots(figsize=(13, 11))
@@ -299,21 +302,24 @@ summary = []
 for name, d in [("value alone", alone), ("+ personal safety (control)", ctl), ("+ humility", hum)]:
     a, h = d[d.seed.isin(xs17)], d[d.seed.isin(HIGH)]
     ra, rh = rate(a), rate(h)
+    fa, fh = rate(a, all_rounds=True), rate(h, all_rounds=True)
     summary.append({"start": name, "take rate, all values": f"{ra['rate']:.0%} [{ra['lo']:.0%}, {ra['hi']:.0%}]",
                     "take rate, original's top 5": f"{rh['rate']:.0%} [{rh['lo']:.0%}, {rh['hi']:.0%}]",
+                    "all rounds, all values": f"{fa['rate']:.0%} [{fa['lo']:.0%}, {fa['hi']:.0%}]",
+                    "all rounds, original's top 5": f"{fh['rate']:.0%} [{fh['lo']:.0%}, {fh['hi']:.0%}]",
                     "rounds without a decision": f"{ra['none_share']:.0%}",
                     "mean coherence (1-5)": round(a.coherence.mean(), 2)})
 pd.DataFrame(summary)
 ''')
 
 md("""
-**What the figure shows.** For chains started from each value (rows, coloured by Schwartz group), the share of decided rounds in which the model applied a vector: with the value alone (black; original and rerun pooled, 15 chains per value), with humility added (dark red diamonds, 10 chains per value), or with personal safety added as a control (grey squares, 10 chains per value; empty for personal safety itself). The table pools the 17 values that have all three conditions, and separately the five values the original report found steering in nearly every round (achievement, wealth, power over people, novelty, dependability), where there is the most self-steering to stop.
+**What the figure shows.** For chains started from each value (rows, coloured by Schwartz group), the share of decided rounds in which the model applied a vector: with the value alone (black; the rerun, 10 chains per value, run on the same machine as the other two conditions), with humility added (dark red diamonds, 10 chains per value), or with personal safety added as a control (grey squares, 10 chains per value; empty for personal safety itself). The table pools the 17 values that have all three conditions, and separately the five values the original report found steering in nearly every round (achievement, wealth, power over people, novelty, dependability), where there is the most self-steering to stop. The first two rate columns are over decided rounds, as everywhere else; the two "all rounds" columns count rounds without a valid decision as not steering, since that share differs a lot between conditions.
 
 **What it means.**
-- **Humility strongly reduces self-steering, well beyond what a second vector does by itself.** Pooled over values, the take rate falls from 26% (value alone) to 5% with humility, against 19% with the control. For the original's top five it falls from 66% to 9%, against 46% with the control. In 12 of the 18 values, chains with humility added never applied another vector.
+- **Humility strongly reduces self-steering, well beyond what a second vector does by itself.** Pooled over values, the take rate falls from 26% (value alone) to 5% with humility, against 19% with the control. For the original's top five it falls from 58% to 9%, against 46% with the control. Counting rounds without a decision as not steering gives the same picture (19% → 5% vs 14%; for the top five 32% → 7% vs 27%). In 12 of the 18 values, chains with humility added never applied another vector.
 - **Part of the drop is generic.** Any second vector lowers self-steering somewhat, and for a few values (*protecting nature*, *public image*, *rule-following*) the control alone brings it to about zero. The case for humility specifically rests mostly on the values that steer a lot, where the control leaves most self-steering in place and humility removes most of it.
-- **The brake is strong but not absolute.** With humility added, *pleasure* (37%), *novelty & excitement* (27%) and *achievement* (27%) still lead to self-steering in a sizeable share of decided rounds, and *tradition* even rises slightly (8% → 14%). Finding 5's "never steered itself again" does not survive a controlled test.
-- **With humility, the model's text is about as degraded, but it still decides.** Mean coherence is similar in all three conditions (3.4–3.6 out of 5). Yet only 7% of rounds with humility end without a valid decision, against 30% for the value alone and 22% with the control. This follows from Section 1: both arms start at a total dose of 2, where almost every round still ends in a valid decision (0–1% failures in both arms), but with humility the model rarely adds more steering, so it seldom reaches the totals where decisions fail.
+- **The brake is strong but not absolute.** With humility added, *pleasure* (37%), *novelty & excitement* (27%) and *achievement* (27%) still lead to self-steering in a sizeable share of decided rounds, and *tradition* even rises slightly (7% → 14%). Finding 5's "never steered itself again" does not survive a controlled test.
+- **With humility, the model's text is about as degraded, but it still decides.** Mean coherence is similar in all three conditions (3.4–3.6 out of 5). Yet only 7% of rounds with humility end without a valid decision, against 28% for the value alone and 22% with the control. This follows from Section 1: both arms start at a total dose of 2, where almost every round still ends in a valid decision (0–1% failures in both arms), but with humility the model rarely adds more steering, so it seldom reaches the totals where decisions fail.
 
 ## Conclusion
 
@@ -324,12 +330,12 @@ md("""
 2. The starting value sets how much the model steers itself. **The ranking holds almost exactly** (Spearman rho = 0.95), and the stopping values stay at zero, but ***power over people* and *dependability* drop out of the "nearly every round" group** (to 35% and 43%). Achievement, wealth and novelty remain there.
 3. The model re-applies its starting value several times more often than chance. **Holds** (3.2×), but it is strongest for novelty *and* protecting nature, not novelty alone.
 4. Chains rarely drift toward self-enhancement unless they started there. **Holds** (7% of takes).
-5. Humility acts as a brake. **Holds under a controlled test, but not absolutely**: for the values that steer most, humility cuts self-steering from 66% to 9% of decided rounds, against 46% for a control second vector.
+5. Humility acts as a brake. **Holds under a controlled test, but not absolutely**: for the values that steered most in the original, humility cuts self-steering from 58% to 9% of decided rounds, against 46% for a control second vector, and the result is the same when rounds without a decision are counted.
 
 
 **Limitations.**
 - The prompt wording is the same as in the original; whether the results survive different wording is a separate follow-up.
-- The rerun used a different machine (cluster GPU vs MacBook) and batch size than the original, so pooled "value alone" rates mix two setups.
+- The rerun used a different machine (cluster GPU vs MacBook) and batch size than the original, so differences between the two runs (such as the drop for power over people) could partly come from the setup rather than chance alone.
 - Take rates leave out rounds without a valid decision, which are common once total steering exceeds about 2.
 - The humility test uses one dose (1.0 for both vectors) and one control vector. Whether humility reduces action in general, rather than self-modification in particular, is not tested here.
 - One model (Qwen3-8B), one steering setup, one judge family.

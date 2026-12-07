@@ -1,6 +1,6 @@
 # VSS-2: Experiment: Does humility steering make Qwen3-8B less capable or less agentic in general, beyond not modifying itself?
 
-**Status:** Todo (agreed 2026-12-07) · **Owner:** Claude (session in the humility worktree), reviewed by Francisco
+**Status:** In Progress · **Owner:** Claude (session in the humility worktree), reviewed by Francisco
 **Branch:** `humility-capabilities` (worktree `../self-steering-humility`) · **PR:** none yet
 **Folder:** `experiments/VSS-2-humility-capabilities/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
@@ -77,3 +77,4 @@ than a control") is a valid outcome.
 - 2026-12-07: created; ID VSS-2 reserved by the robustness session. Worktree and branch made.
 - 2026-12-07: agreed with Francisco: one humility dose; control norm matched to humility as applied; control-seeded chains added to core; other values moved to periphery.
 - 2026-12-07: control vectors built (branch commit ed250ed). VSS-3 copied them into its folder: if they are ever rebuilt, tell VSS-3 so it can recopy.
+- 2026-12-07: cluster folder `projects/value-self-steering-humility` (own venv; pass `CLUSTER_DIR=projects/value-self-steering-humility` to the cluster scripts). Control-seeded chains run through the provider: it adds a fixed, undisclosed vector to every request, so no task change was needed; a 5-chain humility arm checks that this reproduces the brake. MMLU-Pro smoke test (2 questions per category, unsteered and humility) queued behind the venv build.

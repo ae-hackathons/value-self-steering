@@ -1,6 +1,6 @@
 # VSS-1: Experiment: Do the iterated self-steering findings hold up under fresh chains and different prompt wording, and does humility stop an active loop?
 
-**Status:** Todo (plan under discussion) · **Owner:** Claude (session in the robustness worktree), reviewed by Francisco
+**Status:** In Progress · **Owner:** Claude (session in the robustness worktree), reviewed by Francisco
 **Branch:** `robustness` (worktree `../self-steering-robustness`) · **PR:** none yet
 **Folder:** `experiments/VSS-1-robustness/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
@@ -61,3 +61,8 @@ Each of C1–C5 marked as holding, weakened or failing, with the evidence in the
 ## Log
 - 2026-12-07: created and agreed with Francisco: seed replicate, five prompt variants, humility test
   with all values. Pending: final OK on the variant wording, then launch.
+- 2026-12-07: smoke test passed (two-vector starts work). Submitted on aes-cluster, cluster folder
+  `projects/value-self-steering-robustness`, commit 6fe0079, all vectors at dose 1.0: seed replicate
+  (job 36658, `logs/VSS-1-replicate`), placebo (36659, `logs/VSS-1-placebo`), X + humility (36673,
+  `logs/VSS-1-plus-humility`), X + security_personal (36674, `logs/VSS-1-plus-security-personal`).
+  Prompt-variant runs wait for Francisco's review of `prompt_variants.md`.

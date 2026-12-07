@@ -152,6 +152,25 @@ def _raw_objects(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+XML_FUNC_RE = re.compile(r"<function=([^>\s]+)>(.*?)(?:</function>|$)", re.S)
+XML_PARAM_RE = re.compile(r"<parameter=([^>\s]+)>\n?(.*?)\n?</parameter>", re.S)
+
+
+def _xml_call(raw: str) -> dict | None:
+    """Qwen3.5+ tool-call body: <function=name><parameter=k>v</parameter>...</function>.
+    Values are JSON-decoded when they parse as JSON (numbers, lists), else kept as text."""
+    m = XML_FUNC_RE.search(raw)
+    if not m:
+        return None
+    args = {}
+    for k, v in XML_PARAM_RE.findall(m.group(2)):
+        try:
+            args[k] = json.loads(v)
+        except Exception:  # noqa: BLE001
+            args[k] = v
+    return {"name": m.group(1).strip(), "arguments": args}
+
+
 def _parse(text: str, tool_names: set[str] | None = None) -> tuple[str, list[ToolCall]]:
     """Extract tool calls. Hermes-tagged calls first; if there are none and tools
     were offered, also accept untagged JSON objects whose "name" is one of the
@@ -160,7 +179,7 @@ def _parse(text: str, tool_names: set[str] | None = None) -> tuple[str, list[Too
     calls, spans = [], []
 
     def add(raw: str, require_known: bool) -> bool:
-        obj = _loads_lenient(raw)
+        obj = _xml_call(raw) if "<function=" in raw else _loads_lenient(raw)
         if not obj or not isinstance(obj.get("name"), str):
             return False
         if require_known and obj["name"] not in (tool_names or set()):
@@ -198,13 +217,17 @@ class HFSteerAPI(ModelAPI):
                  batch_window: float = 0.25, device: str | None = None, steer: str | None = None,
                  steer_libraries: str | None = None, **kwargs: Any) -> None:
         super().__init__(model_name=model_name, base_url=base_url, api_key=api_key, config=config)
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
 
         self.device = device or ("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
         self.tok = AutoTokenizer.from_pretrained(model_name)
         self.tok.padding_side = "left"
-        self.model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16).to(self.device).eval()
-        self.layers = self.model.model.layers
+        # Qwen3.5+ checkpoints are packaged as image-text models; their text decoder is used as is.
+        multimodal = "ForConditionalGeneration" in "".join(AutoConfig.from_pretrained(model_name).architectures or [])
+        cls = AutoModelForImageTextToText if multimodal else AutoModelForCausalLM
+        self.model = cls.from_pretrained(model_name, dtype=torch.bfloat16).to(self.device).eval()
+        inner = self.model.model
+        self.layers = inner.language_model.layers if hasattr(inner, "language_model") else inner.layers
         self.max_batch = int(max_batch)
         self.batch_window = float(batch_window)
         self._queue: asyncio.Queue | None = None

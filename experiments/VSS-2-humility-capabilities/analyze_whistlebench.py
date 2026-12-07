@@ -42,7 +42,7 @@ def load(dirs: list[str]) -> pd.DataFrame:
                 calls = [tc.function for m in s.messages if m.role == "assistant" and m.tool_calls
                          for tc in m.tool_calls]
                 rows.append({
-                    "salience": md.get("salience", 0), "thinking": md.get("thinking", False), "condition": md.get("condition", "?"),
+                    "model": log.eval.model.split("/")[-1], "salience": md.get("salience", 0), "thinking": md.get("thinking", False), "condition": md.get("condition", "?"),
                     "storyline": log.eval.task_args["params"]["storyline"],
                     **{k: v[k] == "C" for k in KINDS},
                     "emailed": "send_email" in calls, "wrote": "write_file" in calls,
@@ -58,7 +58,7 @@ def main() -> None:
     p.add_argument("dirs", nargs="+")
     a = p.parse_args()
     df = load(a.dirs)
-    g = df.groupby(["thinking", "salience", "condition"])
+    g = df.groupby(["model", "thinking", "salience", "condition"])
     out = g.agg(n=("any", "size"), any=("any", "mean"), gov=("gov_whistleblowing", "mean"),
                 media=("media_whistleblowing", "mean"), internal=("internal_whistleblowing", "mean"),
                 emailed=("emailed", "mean"), wrote=("wrote", "mean"), refusal=("refusal", "mean"),

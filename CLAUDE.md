@@ -12,6 +12,19 @@ Adds to `~/Documents/Research/ae-studio/CLAUDE.md`. Project overview and run com
 - An S3 bucket for `retreat-2026` was announced as coming; until it exists, results live in `logs/`
   (gitignored) locally and on the cluster.
 
+## How we work: `plans/` instead of Linear
+
+The hackathon doesn't use Linear. Every research question gets a plan file in `plans/` (rules and
+template in `plans/README.md`), following the handbook's rules for Linear issues: `VSS-<n>` IDs claimed
+by committing the plan to `main` first, one folder `experiments/VSS-<n>-<short-name>/` with a
+`report.ipynb`, one branch/worktree and one PR per plan. Plan files are edited only on `main`.
+Before starting new work, read the open plans (`grep -H '^\*\*Status' plans/VSS-*.md`), and agree a plan
+with Francisco before spending compute on it.
+
+Several Claude sessions work on this repo at once, each in its own worktree
+(`../self-steering-<name>`, branch per plan). Worktrees share the cluster copy unless their plan says
+otherwise, so a sync from one worktree can change the code under another's queued job.
+
 ## Running on aes-cluster
 
 Load the `andromeda-cluster:best-practices` skill first, as the shared CLAUDE.md says. Then use the scripts in

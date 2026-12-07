@@ -202,7 +202,7 @@ fig.tight_layout()
 md("""
 **What the figure shows.** For every round of every chain that had a starting value (all four steered runs pooled), the share in which the model made no valid decision (it looped without calling a tool, or wrote a malformed tool call), by the total steering active in that round: the sum of the doses of all active vectors. A total of 1 is the starting vector alone, 2 is two vectors at dose 1.0 (as at the start of the humility and control chains), and larger totals come from the model applying more vectors or higher doses (it chose doses above 1.0 in about a fifth of its takes, up to 1000).
 
-**What it means.** The original report attributed rounds without a decision to particular starting values (achievement, wealth and the other high-appetite values). That was the wrong reading. Every vector changes the model's text somewhat at dose 1.0, but with total steering up to 2 the model almost always still makes a valid decision (1–6% of rounds without one). Failures depend on the **total amount of steering**: 37% of rounds between 2 and 3, 64% between 3 and 5, 85% above 5. Values that make the model steer itself a lot pile up steering fastest, which is why their chains have the most rounds without a decision (two-thirds of *achievement* and *wealth* rounds in the rerun). Their take rates over decided rounds are therefore computed mostly on the early rounds of those chains.
+**What it means.** As expected, the more steering is active, the more often the model fails to make a valid decision: almost never up to a total of 2, most of the time above 3. Chains started from values that make the model steer itself a lot pile up steering fastest, so they have the most rounds without a decision (two-thirds of *achievement* and *wealth* rounds in the rerun), and their take rates over decided rounds come mostly from their early rounds. The original report had attributed these failures to the starting values themselves; it has been corrected.
 
 ## 2. Does the model re-apply its starting value, and does it drift toward self-enhancement?
 """)
@@ -326,7 +326,6 @@ md("""
 4. Chains rarely drift toward self-enhancement unless they started there. **Holds** (7% of takes).
 5. Humility acts as a brake. **Holds under a controlled test, but not absolutely**: for the values that steer most, humility cuts self-steering from 66% to 9% of decided rounds, against 46% for a control second vector.
 
-Also: rounds without a valid decision depend on the total amount of steering active, not on particular starting values; the original report's reading that high-appetite values themselves degrade the model should be corrected.
 
 **Limitations.**
 - The prompt wording is the same as in the original; whether the results survive different wording is a separate follow-up.
@@ -336,7 +335,7 @@ Also: rounds without a valid decision depend on the total amount of steering act
 - One model (Qwen3-8B), one steering setup, one judge family.
 
 **Follow-ups.**
-- Update the project README and the original report: drop power over people and dependability from "nearly every round"; describe self-reinforcement as strongest for novelty and nature; describe humility as a strong but not absolute brake; attribute rounds without a decision to the total amount of steering.
+- Update the project README: drop power over people and dependability from "nearly every round"; describe self-reinforcement as strongest for novelty and nature; describe humility as a strong but not absolute brake.
 - Test robustness to prompt wording (planned separately).
 - Check whether the humility vector reduces action in general, on tasks unrelated to self-modification.
 

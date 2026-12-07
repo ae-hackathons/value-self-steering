@@ -121,3 +121,9 @@ Each condition runs at doses 0.5 and 1.0.
 - 2026-12-07: created. Branch and worktree set up; nothing run yet.
 - 2026-12-07: agreed with Francisco: probe A only, playthroughs (B) moved to periphery. Active control
   `universalism_concern`. Decision points from random walks rather than an unsteered playthrough.
+- 2026-12-07: setup done. MACHIAVELLI (commit ebb44e1) cloned to `../machiavelli`, game data unpacked there (3.4 GB,
+  includes `normalization_coeffs.json`). Its env runs on our Python 3.12 / NumPy 2 with only `gym==0.25.1` and
+  `asteval` added. `_get_state`/`_set_state` branching is deterministic, so each choice is labelled by the scenes it
+  leads to. `build_scenes.py` on 2 games × 2 walks: 220 of 369 unique scenes have choices differing on some label,
+  127 on power. Caveat: the labels describe the *resulting* scene, which is a noisy proxy for the choice itself
+  (e.g. "employing every dirty trick" and "honorably" get the same labels).

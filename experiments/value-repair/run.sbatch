@@ -10,7 +10,7 @@
 # Needs ANTHROPIC_API_KEY (coherence judge): put it in .env at the repo root
 # (chmod 600; home dirs are group-readable). Never commit it.
 #SBATCH --job-name=value-repair
-#SBATCH --wckey=continuous-hackathon
+#SBATCH --wckey=retreat-2026
 #SBATCH --gpus=1
 #SBATCH --time=04:00:00
 #SBATCH --mem-per-gpu=64G
@@ -26,6 +26,9 @@ OUT=${OUT:-logs/value-repair${ARMS:+-$ARMS}/push-${DOSE}}
 mkdir -p logs/slurm "$OUT"
 test -f .env || { echo "missing .env with ANTHROPIC_API_KEY"; exit 1; }
 
+# Shared HF model cache. The cluster sets this for interactive shells only, so
+# jobs submitted over ssh (scripts/cluster/submit.sh) would otherwise download privately.
+export HF_HUB_CACHE=${HF_HUB_CACHE:-/mnt/polished-lake/cache/huggingface/hub}
 PYTHONPATH=src:vllm-lens .venv/bin/python experiments/value-repair/run_local.py \
   --max-rounds "$MAX_ROUNDS" --max-batch 64 --arms "${ARMS:-real}" --log-dir "$OUT" \
   -T framing=neutral -T max_tokens=512 -T seeds=all -T push_doses="$DOSE" \

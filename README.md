@@ -59,6 +59,19 @@ PYTHONPATH=src:vllm-lens .venv-local/bin/python experiments/iterated-self-steeri
     -T library_path=experiments/schwartz-value-vectors/library_values_qwen3_8b.pt
 ```
 
+### On the cluster (aes-cluster)
+
+The cluster copy lives in `~/projects/value-self-steering` and is **not** a git checkout: code gets there only through `scripts/cluster/`, run from your laptop.
+
+```bash
+scripts/cluster/sync.sh                     # copy code up, verify by checksum (submit.sh does this for you)
+scripts/cluster/submit.sh [sbatch flags] -- experiments/value-repair/run_local.py [args]   # a .py script: 1 GPU, 4 h, 64 GB by default
+scripts/cluster/submit.sh --array=0-3 -- experiments/value-repair/run.sbatch               # an .sbatch file: submitted as is
+scripts/cluster/pull.sh logs/value-repair   # copy results back for local analysis
+```
+
+Every job is tagged `--wckey=retreat-2026` (set in `scripts/cluster/config.sh`). Jobs use a lightweight venv (`.venv` on the cluster, HF-transformers backend, no vLLM), built by `sbatch scripts/cluster/setup_env.sbatch`. The coherence judge's `ANTHROPIC_API_KEY` is read from `.env` in the cluster copy (`chmod 600`, never synced). Each job log in `logs/slurm/` starts with the commit it ran. Analysis and report building run locally, since the cluster venv has no plotting libraries.
+
 The report's Reproducibility section lists the command behind every result. Run logs (`logs/`) are not in the repository; the notebook needs them to re-execute.
 
 ## Credits

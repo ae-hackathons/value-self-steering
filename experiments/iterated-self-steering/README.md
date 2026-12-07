@@ -25,15 +25,21 @@ Reads `ANTHROPIC_API_KEY` from the repo's `.env`.
 ## Run with vLLM
 
 ```bash
-# on a GPU node, or via run.sbatch
+# on a GPU node with the full `uv sync` environment
 bash scripts/start_vllm.sh
 uv run inspect eval experiments/iterated-self-steering/task.py@iterated_self_steering \
     --model vllm-lens/Qwen/Qwen3-8B --model-base-url http://localhost:8000/v1 \
     -T n_chains=20 -T max_rounds=30 --log-dir logs/iterated
 ```
 
-Cluster: `sbatch --wckey=<tag> --gpus=1 --time=04:00:00 --mem-per-gpu=64G experiments/iterated-self-steering/run.sbatch`
-(runs the real and placebo arms; needs `ANTHROPIC_API_KEY`).
+## Run on the cluster
+
+Same backend as the local run, via the repo's cluster scripts (see the top-level README):
+
+```bash
+scripts/cluster/submit.sh --job-name=iter-steer --time=04:00:00 -- \
+    experiments/iterated-self-steering/run_local.py --n-chains 20 --max-rounds 30 --arms real,placebo
+```
 
 ## Knobs (`-T k=v`)
 

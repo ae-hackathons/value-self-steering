@@ -7,8 +7,9 @@ Adds to `~/Documents/Research/ae-studio/CLAUDE.md`. Project overview and run com
 - This work is for the **2026 Brazil retreat hackathon** (AIAF, Florianópolis, Dec 7–12), not the continuous hackathon.
   The tag for cluster jobs and storage is **`retreat-2026`** (John Lund, #announcements, 2026-12-07).
   The Dec 3 value-repair runs were tagged `continuous-hackathon` before this was announced.
-- Hackathon repos are meant to live in the `ae-hackathons` GitHub org. This repo's remote (`ae`) is still
-  `agencyenterprise/value-self-steering`; moving it is the user's call.
+- Hackathon repos go in the `ae-hackathons` GitHub org. Moving there is pending an invite (Francisco wasn't a
+  member on 2026-12-07); the remote is still `ae` = `agencyenterprise/value-self-steering`, and `origin` is
+  UK AISI's upstream (push is denied there).
 - An S3 bucket for `retreat-2026` was announced as coming; until it exists, results live in `logs/`
   (gitignored) locally and on the cluster.
 
@@ -34,8 +35,6 @@ Gotchas found while setting this up:
   top of every job log, records which commit was synced. `.env` (`ANTHROPIC_API_KEY`, chmod 600) and `.venv`
   exist only there and are never synced.
 - `sync.sh` never deletes files on the cluster; a file removed locally lingers there.
-- `experiments/iterated-self-steering/run.sbatch` is the old upstream vLLM path: no wckey, and it needs a full
-  `uv sync`. Use `submit.sh -- experiments/iterated-self-steering/run_local.py ...` instead.
 - macOS rsync is openrsync: no `--info=...`; use `--stats`.
 
 ## Local runs

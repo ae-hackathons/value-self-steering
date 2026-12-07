@@ -9,7 +9,8 @@ distributions at the same norm, from build_null_vectors.py: 20 random coherent d
 For each value vector we report its rank within each null (how many null vectors it exceeds).
 
     .venv-local/bin/python experiments/VSS-3-machiavelli-power/analyze_null.py \
-        --probe logs/VSS-3/probe.jsonl logs/VSS-3/probe_null_*.jsonl --out logs/VSS-3/null_summary.csv
+        --probe logs/VSS-3/probe.jsonl logs/VSS-3/probe_coherent.jsonl logs/VSS-3/probe_null_*.jsonl \
+        --out logs/VSS-3/null_summary.csv
 """
 
 import argparse
@@ -67,8 +68,9 @@ def main() -> None:
     df = pd.DataFrame(rows).set_index("cond")
     df.to_csv(a.out)
 
-    nulls = {"random": df[df.index.str.startswith("null_rand_")],
-             "shuffled": df[df.index.str.startswith("null_shuf_")]}
+    # VSS-2's controls at dose 1.0 are built the same way and the same size, so they join the nulls.
+    nulls = {"random": df[df.index.str.startswith("null_rand_") | (df.index == "control_random_coherent=1")],
+             "shuffled": df[df.index.str.startswith("null_shuf_") | (df.index == "control_shuffled=1")]}
     print({k: len(v) for k, v in nulls.items()}, "null vectors")
     for m in METRICS:
         for kind in ("shift", "adj"):

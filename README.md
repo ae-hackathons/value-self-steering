@@ -36,6 +36,7 @@ Which values survive when a system repeatedly modifies itself is a central quest
 
 | Path | What |
 |---|---|
+| `plans/` | One plan per research question (`VSS-<n>`), standing in for Linear issues; rules in `plans/README.md` |
 | `experiments/iterated-self-steering/` | The self-steering loop (`task.py`), a local HF-transformers steering backend for Apple Silicon or a single GPU (`hf_steer_provider.py`, `run_local.py`), analysis scripts, and the report (`report.ipynb`, built by `build_report.py`) |
 | `experiments/schwartz-value-vectors/` | Story generation (`generate_value_stories.py`), vector extraction and calibration, validation, the stories and the calibrated value library |
 | `src/hackday/` | The upstream AISI code (drug library, KV-cache steering, original tasks); `drugs/library.py` gained support for per-vector calibration scales stored in a library file |

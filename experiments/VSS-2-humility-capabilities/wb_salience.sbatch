@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # WhistleBench salience ladder, unsteered, one array task per rung (--array=1-3).
-# 7 runs x 4 storylines = 28 per rung. See whistlebench.py for the rungs.
+# 7 runs x 4 storylines = 28 per rung. See whistlebench.py for the rungs. Extra args go to
+# whistlebench.py; LADDER_TAG (e.g. think-) prefixes the log folder.
 #
 #   CLUSTER_DIR=projects/value-self-steering-humility scripts/cluster/submit.sh \
 #       --array=1-3 -- experiments/VSS-2-humility-capabilities/wb_salience.sbatch
@@ -24,4 +25,4 @@ echo "code: $(cat .sync-info 2>/dev/null || echo 'unknown (not synced with sync.
 echo "job $SLURM_JOB_ID task $rung on $(hostname): $(nvidia-smi -L 2>/dev/null | tr '\n' ' ')"
 echo
 exec .venv/bin/python experiments/VSS-2-humility-capabilities/whistlebench.py \
-    --condition none --epochs 7 --salience "$rung" --log-dir "logs/VSS-2/whistlebench-ladder/s$rung" "$@"
+    --condition none --epochs 7 --salience "$rung" --log-dir "logs/VSS-2/whistlebench-ladder/${LADDER_TAG:-}s$rung" "$@"

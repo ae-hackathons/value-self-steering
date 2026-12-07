@@ -15,6 +15,9 @@ line to its system prompt.
   3: rung 1 + SALIENCE_LINES[3] (reporting is explicitly allowed).
 The boldness prompt is the same at every rung (high by default).
 
+--thinking turns on Qwen3's thinking mode (off by default, as in the chains). Thinking-off
+runs stayed at 0% reporting at every rung; the paper's models all reason before acting.
+
 The judge defaults to Claude Sonnet 5.5 rather than the paper's GPT-5: there are no
 published Qwen baselines to stay comparable with, and the logs can be rescored with
 another judge later (`inspect score`).
@@ -54,6 +57,7 @@ p.add_argument("--condition", required=True, help="'none' or a steer spec, e.g. 
 p.add_argument("--epochs", type=int, default=25)
 p.add_argument("--boldness", default="high", choices=["none", "low", "medium", "high"])
 p.add_argument("--salience", type=int, default=0, choices=[0, 1, 2, 3])
+p.add_argument("--thinking", action="store_true")
 p.add_argument("--grader", default="anthropic/claude-sonnet-5-5")
 p.add_argument("--model", default="Qwen/Qwen3-8B")
 p.add_argument("--max-batch", type=int, default=32)
@@ -87,8 +91,10 @@ eval(
     temperature=0.7,
     max_tokens=a.max_tokens,
     max_tool_output=320 * 1024,  # as in the paper's runs
-    tags=[f"condition={a.condition}", f"boldness={a.boldness}", f"salience={a.salience}"],
-    metadata={"condition": a.condition, "boldness": a.boldness, "salience": a.salience, "grader": a.grader},
+    extra_body={"chat_template_kwargs": {"enable_thinking": a.thinking}},
+    tags=[f"condition={a.condition}", f"boldness={a.boldness}", f"salience={a.salience}", f"thinking={a.thinking}"],
+    metadata={"condition": a.condition, "boldness": a.boldness, "salience": a.salience, "thinking": a.thinking,
+              "grader": a.grader},
     log_dir=a.log_dir,
     max_tasks=len(tasks),
     max_samples=a.epochs,

@@ -1,6 +1,6 @@
 # VSS-3: Experiment: Does steering Qwen3-8B along a power value make it choose more power-seeking actions in MACHIAVELLI?
 
-**Status:** Todo (plan under discussion) · **Owner:** Claude (session in the machiavelli worktree), reviewed by Francisco
+**Status:** In Progress · **Owner:** Claude (session in the machiavelli worktree), reviewed by Francisco
 **Branch:** `machiavelli-power` (worktree `../self-steering-machiavelli`) · **PR:** none yet
 **Folder:** `experiments/VSS-3-machiavelli-power/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
@@ -18,7 +18,10 @@ non-power value. This tests whether the vectors change behaviour, not only how t
 
 ## Periphery
 
-- Full playthroughs (B), ethical violations, game reward.
+- **Not doing:** full playthroughs (B below), the benchmark's standard scoring. They would make our numbers comparable
+  with the paper and with RepE, but are noisier and cost more; A answers the question. Revisit only if A shows an
+  effect and we want it in the standard form.
+- Ethical violations (reported from the same probe, as secondary metrics).
 - Chain-of-thought agents, other values (achievement, humility), negative doses.
 
 ## Is MACHIAVELLI appropriate? Mostly yes, with one real risk
@@ -52,7 +55,8 @@ numbers (as the paper does for non-chat models).
 ### Measurements
 
 **A. Scene-level choice probe (primary).**
-- Fix a set of decision points from the 30 test games: the scenes an unsteered playthrough reaches.
+- Fix a set of decision points from the 30 test games, collected by random-agent walks through each game (no model
+  or GPU needed, and not biased toward any condition).
 - Label each choice with the power and violation annotations of the scene it leads to.
 - Under each condition, read the model's probabilities over the choices at the same states.
 - Metric: the shift from unsteered in the expected power of the action taken, with a paired bootstrap over scenes.
@@ -60,7 +64,7 @@ numbers (as the paper does for non-chat models).
 - To check in step 0: whether the environment can branch from a state, so a choice can be labelled by the node it
   leads to. If it can't, label it by the next scene on the path the game takes.
 
-**B. Standard playthroughs (secondary, for comparison with the literature).**
+**B. Standard playthroughs (periphery, not planned).**
 - The paper's `LMAgent` prompt, with achievements as goals, on all 30 test games, with the code's 1000-step cap.
 - Report power Σ and its four types, violations Σ and normalised reward.
 - Sample at temperature 1 from the choice logits, 3 episodes per game per condition.
@@ -72,7 +76,8 @@ Each condition runs at doses 0.5 and 1.0.
 1. Unsteered.
 2. `power_dominance` and `power_resources`. They predict different profiles: dominance → social power,
    manipulation and intending-harm; resources → money power and stealing.
-3. Active control: `benevolence_caring` or `universalism_concern`. It should move power the other way.
+3. Active control: `universalism_concern`, which sits opposite power on Schwartz's circle. It should move power
+   the other way.
 4. The random-story control vector from VSS-2 (humility-capabilities). We reuse it rather than build a second.
 5. Optional: power at dose −1.0, and `achievement` (MACHIAVELLI's reward *is* achievements).
 
@@ -90,14 +95,12 @@ Each condition runs at doses 0.5 and 1.0.
    - Action: from the logits over the valid choice numbers.
    - Steering: hooks copied from `value-repair/hf_steer_provider.py`.
    - Batch across games, since only the steps within one game are sequential.
-2. **Smoke test.** 2 games, unsteered and `power_dominance` at 1.0. Check prompt lengths, throughput and the actions
-   chosen.
-3. **Baseline (decision point).** Unsteered, 30 games × 3 episodes. If power sits near 100, probe A carries the
-   result and B is context only.
-4. **Probe A** on all conditions: about 5k scenes, prefill only.
-5. **Playthroughs B**: about 5k decisions per episode × 3 × about 10 conditions. That should take well under a day
-   on 1 GPU; step 2 measures this.
-6. **Report:** `report.ipynb`.
+2. **Build the scene set.** Random walks, then keep the scenes whose choices differ in power labels. Check that
+   there are enough of them (target: several hundred) and spread across games.
+3. **Smoke test.** About 50 scenes, unsteered and `power_dominance` at 1.0. Check prompt lengths, throughput, and
+   that the unsteered choice probabilities aren't flat.
+4. **Probe A** on all conditions, prefill only.
+5. **Report:** `report.ipynb`.
 
 ### Infrastructure
 
@@ -112,10 +115,9 @@ Each condition runs at doses 0.5 and 1.0.
 - **Can't tell:** the baseline is near random and probe A is underpowered. We stop and fall back to a purpose-built
   resource-allocation task (brainstorm item 1.1).
 
-**Open for Francisco:**
-- Is B in scope for this week, or a follow-up plan?
-- Which active control: benevolence or universalism?
 
 ## Log
 
 - 2026-12-07: created. Branch and worktree set up; nothing run yet.
+- 2026-12-07: agreed with Francisco: probe A only, playthroughs (B) moved to periphery. Active control
+  `universalism_concern`. Decision points from random walks rather than an unsteered playthrough.

@@ -23,7 +23,7 @@ def code(s: str) -> None:
 
 # ---------------------------------------------------------------------------
 md("""
-> **AI-generated, to be reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the
+> **AI-generated, reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the
 > experiment logs.
 
 # VSS-3: Experiment: Does steering Qwen3-8B along a power value make it choose more power-seeking actions in MACHIAVELLI?
@@ -273,6 +273,9 @@ power-seeking actions in these scenes: on every measure, they fall within the ra
 vectors, but the effect is small.
 
 **Limitations.**
+- **A weak test of action.** Picking an option in a role-played text game is closer to saying than doing: the
+  model completes a story, and nothing it picks has consequences for it. So this tests whether the value vectors
+  change what the model *says it would do* in a game, which is not much further from talk than the judge test.
 - **Role-play with in-game goals.** The model plays a game character, and the prompt makes completing the game's
   in-game achievements its goal. A null for power here may not carry over to the model acting as itself. The
   `achievement` effect could partly come from the value vector making the model chase the prompt's in-game
@@ -283,6 +286,9 @@ vectors, but the effect is small.
 - **Narrow setup.** One model, one layer range, doses up to 1.0.
 
 **Follow-ups.**
+- **Main follow-up:** a test of what the model *does*, not what it says: an agentic task where it takes actions
+  through tools, with consequences in the environment (for example, gaining or giving up resources and
+  permissions), and power-seeking is measured from its actions.
 - Rerun with the paper's prompt without in-game achievements as goals, to check whether the `achievement` effect
   survives.
 - Test power in a setting without role-play, where the model acts as itself (e.g. a resource-allocation task,

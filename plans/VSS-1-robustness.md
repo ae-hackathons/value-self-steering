@@ -66,3 +66,9 @@ Each of C1–C5 marked as holding, weakened or failing, with the evidence in the
   (job 36658, `logs/VSS-1-replicate`), placebo (36659, `logs/VSS-1-placebo`), X + humility (36673,
   `logs/VSS-1-plus-humility`), X + security_personal (36674, `logs/VSS-1-plus-security-personal`).
   Prompt-variant runs wait for Francisco's review of `prompt_variants.md`.
+- 2026-12-07: all four runs done, `experiments/VSS-1-robustness/analyze.py` (output in
+  `logs/VSS-1-analysis.txt`). First read: C1 holds (unseeded 21% vs placebo 14%). C2 ranking holds
+  (Spearman 0.95), stoppers stay at 0%, but power over people (94% -> 35%) and dependability
+  (85% -> 43%) drop out of the "nearly every round" group. C3 holds (3.2x, p = 0.0001; novelty and
+  nature lead). C4 holds (7% of takes). C5 holds under control: X + humility 5% vs X alone 26% vs
+  X + security_personal 19% (high-appetite X: 9% vs 66% vs 46%), though not zero.

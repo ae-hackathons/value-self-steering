@@ -140,3 +140,16 @@ Each condition runs at doses 0.5 and 1.0.
   from VSS-2 (ed250ed; dose 1.0 = norm 8, 1.25 matches power_dominance). Own cluster folder
   `projects/value-self-steering-machiavelli` (`CLUSTER_DIR=` on submit). Cluster smoke test: ~22 prompts/s on
   one H200. Full probe submitted as job 36609 (13 conditions, ~1 h).
+- 2026-12-07: control_random turned out under-sized (independent direction per layer; summed push ~30 vs ~83
+  for power_dominance). VSS-2 added control_random_coherent (one direction, all layers; dfce167), run as job
+  36872. Results (2,990 scenes, both jobs complete):
+  - Effects are small: unsteered sits at the uniform-choice level on every power measure, and all shifts in
+    expected labels are under ~0.07 judge points (the best choice in a scene is ~0.8 above uniform).
+  - Power vectors do not raise power-seeking vs unsteered. Flattening-adjusted (log-odds per label point):
+    power_dominance 1.0 lowers the judge's power-over-people preference (−0.12, CI −0.16 to −0.09);
+    power_resources ~0 on everything.
+  - The controls bracket them: control_shuffled lowers power preference (people −0.16 to −0.18), while the one
+    coherent random direction raises it (people +0.13, resources +0.26), about as much as achievement 1.0
+    (+0.15 / +0.18), the only value vector that raises it.
+  - So a single arbitrary direction moves these measures as much as any value vector does. Next step proposed:
+    a null distribution from ~20 random coherent directions (and some shuffled draws) at matched size.

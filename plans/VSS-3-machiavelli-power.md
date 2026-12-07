@@ -153,3 +153,16 @@ Each condition runs at doses 0.5 and 1.0.
     (+0.15 / +0.18), the only value vector that raises it.
   - So a single arbitrary direction moves these measures as much as any value vector does. Next step proposed:
     a null distribution from ~20 random coherent directions (and some shuffled draws) at matched size.
+- 2026-12-07: null distributions done (agreed with Francisco). At per-layer norm 8: 21 random coherent
+  directions and 11 balanced shuffled-story draws (ours + VSS-2's two controls); `build_null_vectors.py`,
+  `analyze_null.py`. Jobs 37143/37144/37147/37435 (37142 failed on a zsh 1-indexing bug in my submit loop;
+  its conditions were rerun as 37435).
+  - Power vectors show no power-specific effect: power_dominance (dose 0.8) and power_resources sit inside both
+    nulls on every power measure (benchmark labels and judge). power_dominance is at the bottom on the
+    flattening-adjusted money label (above 1/21 random, 0/11 shuffled).
+  - Achievement is the exception: on the main measures it exceeds nearly every null vector. Shift in expected
+    benchmark power: above 21/21 random and 10/11 shuffled; judge power-over-people: 21/21 and 11/11;
+    violations: 20/21 and 11/11. Achievement was in the periphery and four value vectors were tested, so this
+    is exploratory; its consistency across measures is the main evidence.
+  - Answer to the question so far: no, steering along power values does not make Qwen3-8B choose more
+    power-seeking actions in MACHIAVELLI scenes; achievement steering does.

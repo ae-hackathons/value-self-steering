@@ -22,7 +22,7 @@ def code(s: str) -> None:
 
 # ---------------------------------------------------------------------------
 md("""
-> **AI-generated, to be reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the experiment logs.
+> **AI-generated, reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the experiment logs.
 
 # Experiment: Do the iterated self-steering findings hold up when rerun with more chains, and does humility stop an active loop?
 

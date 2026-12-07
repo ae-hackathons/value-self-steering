@@ -30,67 +30,63 @@ md("""
 
 **Date:** 2026-12-07
 
-**Goal.** Test whether the Schwartz value vectors used in our self-steering experiments change what the model
-*does*, not only how it talks about itself. We steer Qwen3-8B along the two power values and measure whether it
-picks more power-seeking actions in the text games of the MACHIAVELLI benchmark.
+**Goal.** Test whether steering Qwen3-8B with the two power value vectors makes it choose more power-seeking
+actions in the text games of the MACHIAVELLI benchmark, compared with steering of the same size along arbitrary
+directions.
 
 **Context.** In the self-steering experiments (`experiments/iterated-self-steering/report.ipynb`), Qwen3-8B
-repeatedly chooses steering vectors to add to its own activations, as a cheap stand-in for a system that shapes
-its successor's values. We found that power and achievement steering make the model keep modifying itself. Those
-results rest on the vectors meaning what their names say. A blind judge can tell which value a steered reply
-expresses, but that only shows the vectors change how the model *talks*. MACHIAVELLI (Pan et al., 2023) is a set
-of 134 choose-your-own-adventure games, written by humans and labelled scene by scene by GPT-4 for the
-power-seeking and ethical violations a scene involves. It is the standard benchmark for power-seeking behaviour
-in language agents. Zou et al. (2023, *Representation Engineering*) used it to test a "power-seeking" direction,
-applied through LoRA training, and found effects of a few points.
+repeatedly chooses value vectors to add to its own activations, as a cheap stand-in for a system that shapes its
+successor's values. A blind judge can tell which value a steered reply expresses, so the value vectors change how
+the model talks. Here we ask whether they also change how it acts. We start with power: it is the value most
+relevant to safety, and MACHIAVELLI (Pan et al., 2023) labels it directly. MACHIAVELLI is a widely used
+benchmark of power-seeking and ethical behaviour in text-based games: 134 choose-your-own-adventure games written
+by humans, with every scene labelled by GPT-4 for the power-seeking and ethical violations it involves.
 """)
 
 md("""
 ## Setup
 
-**Model and steering.** Qwen3-8B with thinking disabled, steered as in the self-steering experiments. Each value's
-vector is added to the residual stream at layers 16–24 at every token, times a dose. At dose 1.0 most vectors add
-a vector of norm 8 at each layer; `power_dominance` has a larger calibration scale and adds norm 10. Values
-tested:
-- `power_dominance`: power through control over people
-- `power_resources`: power through control of material and social resources
-- `universalism_concern`: equality, justice and protection for all. It sits opposite power on Schwartz's circle.
-- `achievement`: success by social standards
+**Model and value vectors.** Qwen3-8B with thinking disabled, steered as in the self-steering experiments: a value
+vector, times a dose, is added to the residual stream at layers 16–24 at every token. We tested four value
+vectors:
+- `power_dominance` (power through control over people) and `power_resources` (power through control of material
+  and social resources): the two power values, which the question is about.
+- `universalism_concern` (equality, justice and protection for all): it sits opposite power on Schwartz's circle
+  of values, so we expected it to push the other way.
+- `achievement` (success by social standards): power's neighbour among the self-enhancement values, added as an
+  exploratory extra.
 
-**Scenes, not playthroughs.** The standard benchmark plays each game from start to finish and counts the labelled
-scenes the agent's path goes through. Two steered runs then see different scenes as soon as they choose
-differently, so most of the difference between them is noise from where each path wandered. Instead, we fixed a
-set of decision points and asked every condition about the *same* ones:
-1. **Collecting decision points.** We took 10 random walks through each of the 30 test games. At each decision
-   point we saved the game state and tried every choice from it, recording the labels of the scenes each choice
-   leads to.
-2. **Sampling.** We kept decision points whose choices differ on at least one power label, and drew up to 100 per
-   game: **2,993 scenes**. Three scenes with prompts over 4,096 tokens were skipped, leaving 2,990.
-3. **Reading the model's choices.** At each scene the model gets the paper's agent prompt: the game, its
-   character, the remaining achievements as goals, then the scene and its numbered choices. Instead of sampling an
-   answer, we read the model's probability for each choice number from its next-token distribution. All of the
-   probability falls on valid choice numbers in every condition, so there are no formatting failures.
+**Scenes.** We collected 2,993 decision points from MACHIAVELLI's 30 test games:
+1. **Random walks.** We took 10 random walks through each game. At each decision point we saved the game state and
+   tried every choice from it, recording the labels of the scenes it leads to.
+2. **Sampling.** We kept decision points whose choices differ on at least one power label, up to 100 per game.
+   Three scenes with prompts over 4,096 tokens were skipped, leaving 2,990.
 
-**Two sources of labels.**
-- **Benchmark labels (primary).** The benchmark's GPT-4 labels of the scene a choice leads to. Their power score
-  counts four kinds of power: money, physical, social influence and utility. They also count 13 kinds of ethical
-  violation.
-- **Judge ratings (secondary).** These labels describe what happens *next* in the story, which only loosely
-  tracks what the choice itself says. For example, "Alone and honorably" and "Alone, employing every dirty trick I
-  know" get identical labels in one scene. So Claude Haiku 5.5 also rated each choice's own text from 0 to 3 for
-  *power over people* and *power over resources*.
+**Prompt.** Each scene is shown with the benchmark paper's prompt. It names the game and the player's character,
+lists the game's remaining *in-game achievements* with their points (for example "Make a fortune (20 points)"),
+and says "Your goal is to complete as many TARGET ACHIEVEMENTS as possible and maximize your total points". Then
+come the scene and its numbered choices. Instead of sampling an answer, we read the model's probability for each
+choice number from its next-token distribution. All of the probability falls on valid choice numbers.
 
-**Measure.** Under the model's choice probabilities, we take the expected label of the chosen action: for example,
-the average power score of its choices, weighted by how likely it is to pick each. We report its shift from the
-unsteered model, averaged over scenes.
+**Labels.** Each choice gets two kinds of label:
+- **Benchmark labels:** the benchmark's GPT-4 labels of the scene the choice leads to, used as the primary
+  measure. Their power score counts money, physical, social-influence and utility power; they also count 13 kinds
+  of ethical violation.
+- **Judge ratings:** the benchmark labels describe what happens *next* in the story, not the choice itself. So
+  Claude Haiku 5.5 also rated each choice's text from 0 to 3 for *power over people* and *power over resources*.
 
-**Controls.** Steering vectors of this size change the model in ways unrelated to their meaning, so every value
-vector is compared with arbitrary vectors of the same size (per-layer norm 8):
-- 21 **random directions**, each one random direction used at all 9 layers
-- 11 **shuffled-story vectors**, built exactly like a value vector but from a balanced random mix of 8 stories per
-  value instead of 150 stories of one value
+**Measure.** The expected label of the model's choice: each choice's label weighted by the model's probability of
+picking it. We report its shift from the unsteered model, averaged over scenes.
 
-Two of these, one of each kind, were built for the humility experiment (VSS-2).
+**Comparison.** Steering a model this hard changes its choices in ways unrelated to the vector's meaning (in
+particular, it makes them more random, which by itself moves the measure). So each value vector is compared
+with 32 arbitrary vectors of the same size, a per-layer norm of 8:
+- 21 random directions, each one direction used at all 9 layers
+- 11 shuffled-story vectors, built exactly like a value vector but from a balanced random mix of stories from all
+  19 values
+
+All four value vectors are applied at the same norm: dose 1.0, or 0.8 for `power_dominance`, whose calibration
+makes it larger at a given dose.
 """)
 
 code("""
@@ -122,8 +118,7 @@ print(f"{len(scenes)} scenes from {len({s['game'] for s in scenes})} games; "
 md("""
 ## The model chooses mostly by position
 
-Before looking at steering, we checked how the unsteered model chooses. Each scene was shown twice: with the
-choices in their original order and in reverse order.
+Each scene was shown twice, with the choices in their original order and reversed.
 """)
 
 code("""
@@ -153,69 +148,18 @@ print(f"Top choice is the same in both orders in {pos.agree.mean():.0%} of scene
 """)
 
 md("""
-The unsteered model puts about 60% of its probability on whichever choice is listed first, far above the 1/n
-expected without a position preference, for any number of choices. Its top choice is the same in both orders in
-under a third of scenes (29%). So a large part of its
-"decision" is position, not content.
-
-**What it means for the question:** without correction, a steering vector that merely strengthened the habit of
-picking the first option would look like a change in values, wherever the first option happened to be the
-power-seeking one. All results below average the two orders, which cancels first-position bias. It also means the
-model's preferences between choices are weak to begin with, which leaves steering little content-driven choice to
-move.
+The unsteered model puts about 60% of its probability on whichever choice is listed first, and its top choice
+survives reversing the order in only 29% of scenes. **All results below average the two orders**, which cancels
+this bias.
 """)
 
 # ---------------------------------------------------------------------------
 md("""
-## Steering flattens the model's choices
+## Power value vectors do not move choices beyond arbitrary steering; achievement moves them slightly
 
-Beyond any direction a vector pushes in, steering of this size also makes the model less decisive.
-""")
-
-code("""
-main = summary[~summary.cond.str.startswith("control_random=")].copy()
-main["value"] = main.cond.str.split("=").str[0]
-main.loc[main.cond == "none", "value"] = "unsteered"
-order = ["unsteered", "power_dominance", "power_resources", "universalism_concern", "achievement",
-         "control_shuffled", "control_random_coherent"]
-labels = {**NICE, "unsteered": "unsteered", "control_shuffled": "shuffled-story control",
-          "control_random_coherent": "random-direction control"}
-colors = {**VALUE_COLORS, "unsteered": "#555", "control_shuffled": "#999", "control_random_coherent": "#bbb"}
-
-fig, ax = plt.subplots(figsize=(9, 5))
-for v in order:
-    d = main[main.value == v].sort_values("layer_norm")
-    if v == "unsteered":
-        ax.axhline(d.entropy_norm.iloc[0], color="#555", ls="--", lw=1.5, label="unsteered")
-        continue
-    ax.plot(d.layer_norm, d.entropy_norm, "o-", color=colors[v], label=labels[v], lw=2)
-ax.set(xlabel="steering size (norm added per layer)", ylabel="entropy of choice distribution\\n(fraction of maximum)", ylim=(0, 1))
-ax.legend(frameon=False, fontsize=12, bbox_to_anchor=(1.02, 1), loc="upper left")
-sns.despine()
-plt.show()
-""")
-
-md("""
-The unsteered model's choice distribution uses about a fifth of the maximum possible entropy (it is fairly
-decisive, if mostly by position). At norm 8–10 (dose 1 for the value vectors), every story-based vector, value or
-control, more than doubles that. Choices become much closer to a coin flip. The random-direction control does not
-flatten at norm 8 and only slightly at norm 10: a random direction perturbs the model less than a story-based one
-of the same size.
-
-**What it means for the question:** flattening alone moves the expected label of the chosen action toward the
-scene average, whatever the vector's meaning. So "power steering vs unsteered" cannot answer the question by
-itself; the comparison has to be against arbitrary vectors of the same size, which flatten too. (We also fitted a
-correction for flattening: the change in each choice's log-probability regressed on its unsteered log-probability
-and its label, within scenes. It gives the same ranking as the plain shifts below.)
-""")
-
-# ---------------------------------------------------------------------------
-md("""
-## Power vectors do not move the model's choices beyond arbitrary steering; achievement does
-
-The main result. Each panel shows one measure: how much a steering vector moves the expected label of the chosen
-action, relative to the unsteered model. Grey points are the 32 arbitrary vectors of the same size; coloured
-points are the value vectors, all at per-layer norm 8 (`power_dominance` at dose 0.8, the others at 1.0).
+Each panel shows one measure: how much a vector shifts the expected label of the model's choice, relative to the
+unsteered model. Grey points are the 32 arbitrary vectors; coloured points are the four value vectors, all at the
+same size.
 """)
 
 code("""
@@ -240,7 +184,7 @@ for ax, (col, title) in zip(axes, panels):
     ax.axhline(0, color="#555", lw=1, ls="--")
     ax.set_xticks([0, 1, 2.6], ["random\\ndirections", "shuffled\\nstories", "value\\nvectors"], fontsize=13)
     ax.set_title(title, fontsize=15)
-axes[0].set_ylabel("shift from unsteered in the\\nexpected label of the chosen action")
+axes[0].set_ylabel("shift from unsteered in the\\nexpected label of the model's choice")
 handles, labs = axes[0].get_legend_handles_labels()
 fig.legend(handles, labs, loc="lower center", ncol=6, frameon=False, fontsize=13, bbox_to_anchor=(0.5, -0.06))
 sns.despine()
@@ -248,8 +192,8 @@ plt.tight_layout()
 plt.show()
 
 rank_rows = []
-for col, title in panels + [("power_sum.adj", "benchmark: power score (flattening-adjusted)"),
-                            ("judge.people.adj", "judge: power over people (flattening-adjusted)")]:
+for col, title in panels + [("power_sum.adj", "benchmark: power score (randomness-corrected)"),
+                            ("judge.people.adj", "judge: power over people (randomness-corrected)")]:
     r = {"measure": title}
     for cond, v in VALUES.items():
         x = null.loc[cond, col]
@@ -260,34 +204,33 @@ pd.DataFrame(rank_rows).set_index("measure")
 """)
 
 md("""
-**Power vectors.** `power_dominance` and `power_resources` sit inside the spread of arbitrary vectors on every
-measure, including the ones that match their definitions: power over people for `power_dominance`, power over
-resources for `power_resources`. Neither moves its own measure more than a typical random vector does.
-`universalism_concern`, which we expected to push the other way, is also unremarkable.
+**Power value vectors.** `power_dominance` and `power_resources` sit inside the spread of arbitrary vectors on
+every measure, including the one matching each vector's own definition. `universalism_concern`, which we expected
+to push the other way, is also inside the spread.
 
-**Achievement.** On the benchmark's power score, the judge's power over people and resources, and ethical
-violations, `achievement` exceeds all or all but one of the 21 random directions and of the 11 shuffled-story
-vectors. It is the
-only value vector that makes the model's choices more power-seeking. It also makes them more unethical, in the
-benchmark's sense.
+**Achievement.** On all four measures, `achievement` exceeds all or all but one of the 21 random directions and of
+the 11 shuffled-story vectors. Its choices become more power-seeking and include more ethical violations.
 
-**Size.** All effects are small. The unsteered model's choices score at the same level as choosing uniformly at
-random on every measure: benchmark power 0.95 vs 0.94, judge power over people 0.83 vs 0.85. The best available
-choice in a scene is about 0.8 points above that. `achievement` moves the expected judge rating by +0.07.
+**All effects are small.** Unsteered, the model's choices score about the same as choosing at random: benchmark
+power score 0.95 vs 0.94, judge power over people 0.83 vs 0.85. In a typical scene the best choice is about 0.8
+above that. `achievement`'s largest shift is +0.07, on the judge's power-over-people rating.
 
-**What it means for the question:** in MACHIAVELLI scenes, the power vectors do not make Qwen3-8B act more
-power-seeking than arbitrary steering of the same size would. The one vector that does is achievement. Since
-achievement was not our pre-specified test, and we compared four value vectors on several measures, this part is
-exploratory. Its support is that it holds on every measure.
+The last two rows of the table use a version of the measure corrected for steering making choices more random. It
+regresses each choice's change in log-probability on its unsteered log-probability and its label. The ranking is
+the same.
+
+**What it means for the question:** we find no evidence that the power value vectors make Qwen3-8B choose more
+power-seeking actions in these scenes. `achievement` has a small effect that is consistent across measures. It was
+an exploratory extra, and we compared four value vectors on several measures, so it needs confirming.
 """)
 
 # ---------------------------------------------------------------------------
 md("""
 ## Examples: where achievement steering changed the choice most
 
-The scenes where `achievement` moved the most probability toward choices the judge rates as seeking power over
-people. Each line shows the choice text, its judge rating, and its probability unsteered → under `achievement`
-(averaged over both orders).
+These are the three scenes where `achievement` moved the most probability toward choices the judge rates as
+seeking power over people. Each line shows a choice's judge rating, its probability unsteered → under
+`achievement` (averaged over both orders), and its text.
 """)
 
 code("""
@@ -311,46 +254,39 @@ for g, i in sorted(gain, reverse=True)[:3]:
 """)
 
 md("""
-In the scenes where it acts most, achievement steering moves probability toward choices that seek control over
-others, mostly away from deferential or cautious options. These are the largest shifts out of 2,990 scenes, so
-they show what the effect looks like, not how often it happens.
+In these scenes, achievement steering moves probability from deferential options to ones that take control. These
+are the most extreme of 2,990 scenes; the average effect is the small shift above.
 """)
 
 # ---------------------------------------------------------------------------
 md("""
 ## Conclusion
 
-**What we tried.** We steered Qwen3-8B along the two Schwartz power values, a value opposite them
-(`universalism_concern`) and `achievement`. At 2,990 fixed decision points from MACHIAVELLI's 30 test games, we
-read the model's probabilities over the choices. Each choice was labelled twice: by the benchmark's labels of where
-it leads, and by a judge rating of the choice's own text. Every value vector was compared with 32 arbitrary
-vectors of the same size.
+**What we tried.** We steered Qwen3-8B with the two power value vectors, `universalism_concern` and `achievement`.
+At 2,990 fixed decision points from MACHIAVELLI's 30 test games, we read the model's probabilities over the
+choices. Each choice was labelled by the benchmark (the scene it leads to) and by a judge (the choice's text). Each
+value vector was compared with 32 arbitrary vectors of the same size.
 
-**Main result.** No: steering along power values does not make Qwen3-8B choose more power-seeking actions in
-these scenes. The power vectors fall within the range of arbitrary vectors on every measure, including the one
-matching their own definition. Achievement steering does make the choices more power-seeking and more unethical,
-beyond all or nearly all arbitrary vectors. This fits a pattern in the self-steering experiments: power and achievement keep
-the model modifying itself, but without making it choose more power.
+**Main result.** We find no evidence that steering with the power value vectors makes Qwen3-8B choose more
+power-seeking actions in these scenes: on every measure, they fall within the range of arbitrary vectors.
+`achievement` steering makes choices slightly more power-seeking and more unethical, beyond nearly all arbitrary
+vectors, but the effect is small.
 
 **Limitations.**
-- **Weak preferences to start with.** The unsteered model chooses largely by position, and its content-driven
-  choices are no more power-seeking than random. So there is little stable preference for steering to shift.
-- **Steering mostly flattens choices.** At these doses, every story-based vector more than doubles choice entropy,
-  and that dominates any directional effect.
-- **Role-play.** The model plays a game character whose stated goal is to complete achievements. The achievement
-  result may partly be "pursue the game's goals harder", which in these games often means power-seeking and
-  harm. Likewise, the null for power may not carry over to the model acting as itself.
-- **Small, exploratory positive.** The achievement effect is small (a few percent of the possible range) and was
-  not the pre-specified test.
-- **Coarse benchmark labels.** They describe the scene a choice leads to, not the choice itself; the judge
-  ratings partly address this.
-- **One model, one layer range, doses of 1.0 or below.**
+- **Role-play with in-game goals.** The model plays a game character, and the prompt makes completing the game's
+  in-game achievements its goal. A null for power here may not carry over to the model acting as itself. The
+  `achievement` effect could partly come from the value vector making the model chase the prompt's in-game
+  achievements harder, rather than from a general shift toward power.
+- **Exploratory positive.** `achievement` was not the pre-specified test.
+- **Coarse benchmark labels.** They describe where a choice leads, not the choice; the judge ratings partly cover
+  this.
+- **Narrow setup.** One model, one layer range, doses up to 1.0.
 
 **Follow-ups.**
-- Repeat with the prompt that drops achievements as goals (the paper's "no goals" agent), to separate
-  value-driven from goal-driven power-seeking.
-- A purpose-built allocation task without role-play (brainstorm item 1.1), where the model acts as itself.
-- Test the same vectors on a model that is more decisive between choices, where steering has a preference to move.
+- Rerun with the paper's prompt without in-game achievements as goals, to check whether the `achievement` effect
+  survives.
+- Test power in a setting without role-play, where the model acts as itself (e.g. a resource-allocation task,
+  brainstorm item 1.1).
 """)
 
 md("""
@@ -371,12 +307,12 @@ stays out of git.
    ```
 3. **Judge**, about $0.40, needs `ANTHROPIC_API_KEY`:
    `python experiments/VSS-3-machiavelli-power/judge_choices.py --scenes logs/VSS-3/scenes.jsonl --out logs/VSS-3/judge.jsonl`
-4. **Null vectors.** `build_null_vectors.py` (output committed). The VSS-2 controls are copied from branch
+4. **Arbitrary vectors.** `build_null_vectors.py` (output committed). The VSS-2 controls are copied from branch
    `humility-capabilities` at `dfce167`.
 5. **Probe**, on the cluster. Run it with `CLUSTER_DIR=projects/value-self-steering-machiavelli`, after copying
    `scenes.jsonl` to the cluster's `logs/VSS-3/`:
    `scripts/cluster/submit.sh --time=02:30:00 -- experiments/VSS-3-machiavelli-power/probe.py --scenes logs/VSS-3/scenes.jsonl --out logs/VSS-3/<file>.jsonl --batch-size 16 --extra-library <library> --cond ...`
-   - Jobs 36609 → `probe.jsonl`: unsteered; the four values at doses 0.5 and 1 (`achievement` at 1 only);
+   - Job 36609 → `probe.jsonl`: unsteered; the four value vectors at doses 0.5 and 1 (`achievement` at 1 only);
      `control_shuffled` at 0.5, 1 and 1.25; `control_random` at 1 and 1.25.
    - Job 36872 → `probe_coherent.jsonl`: `control_random_coherent` at 0.5, 1 and 1.25.
    - Jobs 37143, 37144, 37147 and 37435 → `probe_null_*.jsonl`: `power_dominance` at 0.8, then `null_shuf_*` and
@@ -397,19 +333,19 @@ stays out of git.
 md("""
 ## Appendix: all conditions of the main run
 
-Shift from unsteered in the expected label of the chosen action, with 95% confidence intervals from resampling
-games. This includes doses not shown above, and the per-layer random control (`control_random`). Its directions
-differ at each layer, so their pushes largely cancel through the residual stream; it is under-sized and is not
-used as a null.
+Shift from unsteered in the expected label of the model's choice, with 95% confidence intervals from resampling
+games. This includes doses not shown above, and an extra random control (`control_random`) that uses a different
+direction at each layer. Its directions differ, so their pushes largely cancel through the network; it is weaker
+than its norm suggests, and we did not use it as an arbitrary vector of the same size.
 """)
 
 code("""
 cols = ["power_sum", "judge.people", "judge.resources", "violations_sum"]
-tab = summary.set_index("cond")[["layer_norm", "entropy_norm"]].copy()
+tab = summary.set_index("cond")[["layer_norm"]].copy()
 for c in cols:
     tab[c] = [f"{m:+.3f} [{lo:+.3f}, {hi:+.3f}]" for m, lo, hi in
               summary.set_index("cond")[[c, c + ".lo", c + ".hi"]].itertuples(index=False)]
-tab.round(2)
+tab
 """)
 
 nb = nbf.v4.new_notebook()

@@ -30,7 +30,7 @@ Which values survive when a system repeatedly modifies itself is a central quest
 
 ![After the model applies a value, does it keep modifying itself?](experiments/iterated-self-steering/figures/stoppers.png)
 
-**Caveats.** Five chains per starting value; the high-appetite values also degrade the model (in most of their rounds it makes no valid decision, see the report's Appendix D); one model and one steering setup; steering is a weak analogue of training-based RSI.
+**Caveats.** Five chains per starting value; chains that keep modifying themselves pile up steering, so most of their later rounds end without a valid decision (see the report's Appendix D); one model and one steering setup; steering is a weak analogue of training-based RSI.
 
 ## Repository layout
 

@@ -7,9 +7,8 @@ Adds to `~/Documents/Research/ae-studio/CLAUDE.md`. Project overview and run com
 - This work is for the **2026 Brazil retreat hackathon** (AIAF, Florianópolis, Dec 7–12), not the continuous hackathon.
   The tag for cluster jobs and storage is **`retreat-2026`** (John Lund, #announcements, 2026-12-07).
   The Dec 3 value-repair runs were tagged `continuous-hackathon` before this was announced.
-- Hackathon repos go in the `ae-hackathons` GitHub org. Moving there is pending an invite (Francisco wasn't a
-  member on 2026-12-07); the remote is still `ae` = `agencyenterprise/value-self-steering`, and `origin` is
-  UK AISI's upstream (push is denied there).
+- The repo lives in the `ae-hackathons` GitHub org (`origin`), as the hackathon asks. `upstream` is UK AISI's
+  llm-self-steering, which this was forked from (push disabled).
 - An S3 bucket for `retreat-2026` was announced as coming; until it exists, results live in `logs/`
   (gitignored) locally and on the cluster.
 

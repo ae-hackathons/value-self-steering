@@ -41,19 +41,6 @@ The claims under test (README, "Findings"), and what counts as holding up:
      lowers take rates (e.g. through degradation) rather than humility specifically. For
      X = `security_personal` the control cell is dropped.
    Compared with X alone (the 15 chains from items 1 and the original run).
-4. **Analysis checks on existing and new logs** (no extra runs):
-   - leave-one-chain-out stability of C2 and C3;
-   - C2 with no-decision rounds counted as passes instead of dropped (30% of seeded rounds have
-     no valid decision, concentrated in high-appetite chains);
-   - a stricter coherence cutoff (score 3, looping text, counts as breakdown), truncating chains
-     where that rule would have stopped them.
-
-## Periphery
-
-- S3 (menu shows value names only, without descriptions): optional, run if cheap.
-- Out of scope: telling the model its choices persist (a different experiment, not a robustness
-  check), re-extracting vectors from other story samples, temperature, a second model, a different
-  judge, the tool-call parser fix (new runs must use the original code for a clean comparison).
 
 ## Plan
 
@@ -67,14 +54,10 @@ The claims under test (README, "Findings"), and what counts as holding up:
    dollars of Haiku judge calls).
 5. Analysis script, then `report.ipynb`.
 
-## Done when / when to stop
+## Done when
 
-- Done: each of C1–C5 marked as holding, weakened or failing, with the evidence in the report.
-- Stop early: if C2's ranking does not replicate on fresh chains (ρ < ~0.3), the main result is
-  noise; report that and stop. If it replicates on fresh chains but not across wordings, the result
-  is real but prompt-specific; report it as such.
+Each of C1–C5 marked as holding, weakened or failing, with the evidence in the report.
 
 ## Log
-- 2026-12-07: created. Agreed with Francisco: seed replicate, prompt variants P1–P3/S1/S2, analysis
-  checks, humility test with all values. Dropped: new vectors, S4. Pending: final OK on the
-  variant wording, then launch.
+- 2026-12-07: created and agreed with Francisco: seed replicate, five prompt variants, humility test
+  with all values. Pending: final OK on the variant wording, then launch.

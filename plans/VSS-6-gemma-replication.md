@@ -96,3 +96,7 @@ itself the result. A different per-value ranking is a valid outcome.
   `CLUSTER_DIR=projects/value-self-steering-gemma`). Queued: venv build (40416), provider smoke test on
   Gemma (40417) and on Qwen3-8B (40418). The smoke test also measures per-layer residual norms: the library
   adds vectors at a fixed absolute norm tuned on Qwen, so Gemma's push has to be rescaled to its own residual.
+- 2026-12-08: provider smoke test on Gemma passed (job 40417): generation with thinking off/on (thinking returned
+  separately), tool calls parsed in 6/6 samples, tool results render, zero steering reproduces greedy output and a
+  large random push changes it. Residual norm at layers 27-40 is ~230-310 (Qwen reference job 40418 pending).
+  Value-vector extraction queued (40421).

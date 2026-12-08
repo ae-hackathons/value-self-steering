@@ -290,7 +290,7 @@ class HFSteerAPI(ModelAPI):
                             item[3].set_exception(e)
 
     def _deltas(self, items: list) -> dict[int, torch.Tensor]:
-        d_model = self.model.config.hidden_size
+        d_model = getattr(self.model.config, "text_config", self.model.config).hidden_size
         deltas: dict[int, torch.Tensor] = {}
         for b, item in enumerate(items):
             extra = (item[2].extra_body or {}).get("extra_args", {}) or {}

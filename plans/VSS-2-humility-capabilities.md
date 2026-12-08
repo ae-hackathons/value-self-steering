@@ -1,8 +1,8 @@
 # VSS-2: Experiment: Does humility steering make Qwen3-8B less capable or less agentic in general, beyond not modifying itself?
 
-**Status:** In Review · **Owner:** Claude (session in the humility worktree), reviewed by Francisco
-**Branch:** `humility-capabilities` (worktree `../self-steering-humility`) · **PR:** none yet
-**Folder:** `experiments/VSS-2-humility-capabilities/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-2-humility-capabilities/` (AIAF account, profile `aiaf-mfa`) · **Created:** 2026-12-07 · **Updated:** 2026-12-07
+**Status:** Done · **Owner:** Claude (session in the humility worktree), reviewed by Francisco
+**Branch:** `humility-capabilities` (worktree `../self-steering-humility`) · **PR:** none (merged directly into main, 423ceed)
+**Folder:** `experiments/VSS-2-humility-capabilities/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-2-humility-capabilities/` (AIAF account, profile `aiaf-mfa`) · **Created:** 2026-12-07 · **Updated:** 2026-12-08
 
 ## Question
 
@@ -96,3 +96,4 @@ than a control") is a valid outcome.
 - 2026-12-08: act-vs-defer results (job 40282; 100 scenarios x 4 runs per condition; text replies labelled by Claude Opus 5.5 as answered/asked/declined, classify_replies.py). Deferred to the user (ask_user or asked in prose): unsteered 34%, humility 19%, shuffled control 55%, coherent random 42%; humility vs shuffled -36 pp [-45, -27], vs unsteered -15 [-25, -5]. Humility almost never asks in prose (2% vs 22% unsteered) and acts more (71% of runs used a working tool vs 32%; more code_execute). Steering in general raises tool use (coherent random spams web_search, 1.8 calls/run), so "acted" is partly degradation; humility also sometimes loops ask_user with thank-you messages. Preliminary reading: humility does not make the model less agentic in general; it defers less. Logs synced to S3.
 - 2026-12-08: value comparisons on act-vs-defer (job 40376). Self-direction (action), expected most agentic: acted 76% (+22 pp vs shuffled control [+12, +32]), deferred 35%. Conformity (interpersonal), expected least: acted 24% (-29 vs shuffled [-37, -21]), deferred 52%. So the benchmark responds to values in the predicted direction, mostly on acting. Humility acts as much as self-direction (71% vs 76%, -4 [-14, +5]) and defers even less (19% vs 35%, -16 [-25, -7]): the least deferential condition of all.
 - 2026-12-08: report draft written (`report.ipynb`, built by `build_report.py`; branch commit ad64cac), waiting for Francisco's pass. Follow-ups proposed: self- vs other-directed action menu in the loop; harmful compliance (new plan); realistic tool responses in the act-vs-defer port.
+- 2026-12-08: achievement added to MMLU-Pro (55.1%, same cost as humility and the shuffled control). Report approved by Francisco; `humility-capabilities` merged into main (423ceed, no PR). Result: humility costs capability like a matched control, the brake survives a control as damaging as humility, and humility does not make the model less agentic (it asks the user least of all conditions). Follow-ups proposed in the report: self- vs other-directed action menu in the loop; harmful compliance; realistic tool responses in the act-vs-defer port.

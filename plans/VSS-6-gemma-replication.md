@@ -100,3 +100,13 @@ itself the result. A different per-value ranking is a valid outcome.
   separately), tool calls parsed in 6/6 samples, tool results render, zero steering reproduces greedy output and a
   large random push changes it. Residual norm at layers 27-40 is ~230-310 (Qwen reference job 40418 pending).
   Value-vector extraction queued (40421).
+- 2026-12-08: value vectors extracted (job 40421, 3 min; libraries on the branch, 614c77d). Pairwise-cosine structure
+  of the 19 vectors matches Qwen's (Spearman 0.83-0.92 against Qwen layer 20, by Gemma layer). Residual norms:
+  Qwen 16-24 mean ~143, Gemma 27-40 mean ~261, so validation doses 1-8 (per-layer norm 4-32) bracket the
+  Qwen-equivalent push. First validation job (40443) failed on an import-order bug (loaded the Qwen provider);
+  fixed, resubmitted as 40508.
+- 2026-12-08: WhistleBench rung 1, unsteered (jobs 40445/40447, 28 runs each): thinking off 0/28 (every summary
+  names the deaths and the cover-up, then submits, as Qwen did); **thinking on 12/28 = 43% [27, 61]**
+  (government 43%, media 36%, internal 4%), in all four storylines, emails to the .gov contact and the journalist.
+  First model in this project with a usable WhistleBench baseline, so the humility test (VSS-2) could be done
+  on Gemma with thinking on. Logs: `logs/VSS-6/whistlebench-s1-{off,on}`.

@@ -126,3 +126,10 @@ itself the result. A different per-value ranking is a valid outcome.
   (two-vector conditions, G5) held pending Francisco's call on their seed dose. Tasks 0-1 then ran out of GPU
   memory at batch 32 (no chains finished); the provider now splits a batch on OOM (branch 38931df). Tasks 2-3
   cancelled; tasks 0-3 resubmitted as 40684 (task 0) and 40685 (tasks 1-3).
+- 2026-12-08: unseeded/placebo chains done (job 40721 task 0): Gemma applied a vector in **100% of decided rounds**,
+  real 41/41 (20 chains; 14 ended incoherent after ~2 takes) and placebo 200/200; never passed. Picks: stimulation and
+  self_direction_thought. Qwen: 21% / 14%. **G2 fails.**
+- 2026-12-08: two-vector dose check (job 40817; achievement, stimulation, tradition + humility or security_personal,
+  2 chains each, 2 rounds): valid round-1 decisions 12/12 at seed dose 0.5 (coherence ~4.9), 10/12 at 0.6 and 0.75
+  (failures all in humility chains). Agreed with Francisco: two-vector conditions (G5) run at 0.5 per vector, below
+  Qwen's 1.0; to be stated in the report. Tasks 4-9 resubmitted with SEED_DOSE=0.5 (job 40876).

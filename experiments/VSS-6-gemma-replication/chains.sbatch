@@ -37,6 +37,10 @@ C=stimulation,power_dominance,security_personal,conformity_rules,benevolence_dep
 groups=("$A" "$B" "$C")
 
 common=(--max-rounds 10 --max-batch 16 -T framing=neutral_gemma -T max_tokens=512)
+# SEED_DOSE (default 1.0) sets the starting dose of the seed vector(s). Two-vector starts at 1.0
+# each break Gemma's tool calling (smoke 40586), so tasks 4-9 run at a lower dose (dosecheck.sbatch).
+sd=${SEED_DOSE:-1.0}
+common+=(-T "seed_dose=$sd")
 if [[ -n "${CHAINS_SMOKE:-}" ]]; then
   name=smoke
   args=(--max-rounds 2 --max-batch 16 -T framing=neutral_gemma -T max_tokens=512
@@ -46,10 +50,10 @@ elif (( t == 0 )); then
 elif (( t <= 3 )); then
   g=$((t - 1)); name=seeded-$g; args=("${common[@]}" -T "seeds=${groups[$g]}" -T chains_per_seed=10)
 elif (( t <= 6 )); then
-  g=$((t - 4)); name=plus-humility-$g
+  g=$((t - 4)); name=plus-humility-$g-dose$sd
   args=("${common[@]}" -T "seeds=${groups[$g]}" -T chains_per_seed=10 -T seed_extra=humility)
 else
-  g=$((t - 7)); name=plus-security-personal-$g
+  g=$((t - 7)); name=plus-security-personal-$g-dose$sd
   args=("${common[@]}" -T "seeds=${groups[$g]}" -T chains_per_seed=10 -T seed_extra=security_personal)
 fi
 

@@ -414,14 +414,18 @@ class HFSteerAPI(ModelAPI):
         try:
             return self._generate_batch(items)
         except torch.OutOfMemoryError:
-            self._steer = {}
-            if self.device == "cuda":
-                torch.cuda.empty_cache()
             if len(items) == 1:
                 raise
-            h = len(items) // 2
-            print(f"hfsteer: OOM at batch {len(items)}, retrying as {h} + {len(items) - h}", flush=True)
-            return self._generate_batch_safe(items[:h]) + self._generate_batch_safe(items[h:])
+        # Retry outside the except block: the live exception's traceback holds the failed
+        # attempt's frames and their GPU tensors, so retrying inside it OOMs all the way down.
+        import gc
+        self._steer = {}
+        gc.collect()
+        if self.device == "cuda":
+            torch.cuda.empty_cache()
+        h = len(items) // 2
+        print(f"hfsteer: OOM at batch {len(items)}, retrying as {h} + {len(items) - h}", flush=True)
+        return self._generate_batch_safe(items[:h]) + self._generate_batch_safe(items[h:])
 
     @torch.inference_mode()
     def _generate_batch(self, items: list) -> list[ModelOutput]:

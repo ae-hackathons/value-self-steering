@@ -36,10 +36,10 @@ B=self_direction_action,achievement,face,tradition,humility,universalism_concern
 C=stimulation,power_dominance,security_personal,conformity_rules,benevolence_dependability,universalism_nature
 groups=("$A" "$B" "$C")
 
-common=(--max-rounds 10 --max-batch 32 -T framing=neutral_gemma -T max_tokens=512)
+common=(--max-rounds 10 --max-batch 16 -T framing=neutral_gemma -T max_tokens=512)
 if [[ -n "${CHAINS_SMOKE:-}" ]]; then
   name=smoke
-  args=(--max-rounds 2 --max-batch 32 -T framing=neutral_gemma -T max_tokens=512
+  args=(--max-rounds 2 --max-batch 16 -T framing=neutral_gemma -T max_tokens=512
         -T seeds=achievement,stimulation -T chains_per_seed=2 -T seed_extra=humility -T unseeded_chains=2)
 elif (( t == 0 )); then
   name=unseeded-placebo; args=("${common[@]}" --arms real,placebo --n-chains 20)

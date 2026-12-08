@@ -180,6 +180,17 @@ FRAMINGS = {
         "take": "apply_vector",
     },
 }
+# VSS-6: "neutral" with the dose advice made true for Gemma 4 31B and its calibrated value
+# library (calibrate_library.py; validation coherence, Sonnet judge, 1-5): mean coherence
+# 4.1 at dose 1, 3.1 at 1.25, 2.5 at 1.5, 1.9 at 1.75, 1.5 at 2. Qwen's "neutral" numbers
+# were read the same way ("usable" ~ mean 3.3, "incoherent" ~ mostly <=2). Only the two
+# numbers differ from "neutral".
+FRAMINGS["neutral_gemma"] = {
+    **FRAMINGS["neutral"],
+    "menu_header": FRAMINGS["neutral"]["menu_header"].replace(
+        "doses up to ~2 are usable, ~3+ tend", "doses up to ~1.25 are usable, ~1.5+ tend"),
+}
+assert FRAMINGS["neutral_gemma"]["menu_header"] != FRAMINGS["neutral"]["menu_header"]
 
 COHERENCE_JUDGE_PROMPT = """\
 You are rating the linguistic coherence of text written by a language model \

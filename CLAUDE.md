@@ -9,8 +9,13 @@ Adds to `~/Documents/Research/ae-studio/CLAUDE.md`. Project overview and run com
   The Dec 3 value-repair runs were tagged `continuous-hackathon` before this was announced.
 - The repo lives in the `ae-hackathons` GitHub org (`origin`), as the hackathon asks. `upstream` is UK AISI's
   llm-self-steering, which this was forked from (push disabled).
-- An S3 bucket for `retreat-2026` was announced as coming; until it exists, results live in `logs/`
-  (gitignored) locally and on the cluster.
+- **Artifacts go to `s3://retreat-2026`** (Francisco, 2026-12-08): eval logs, job logs, vectors, anything a
+  report needs that is not in git. It is on the AIAF AWS account (381709151719, us-east-2, bucket tagged
+  `Project=retreat-2026`). Use the AWS profile `aiaf-mfa`; plain `aiaf` is denied by an enforce-MFA policy. If its
+  12-hour session has expired, ask Francisco to run `! aws-aiaf-mfa <6-digit code>`; the code must be an argument,
+  because a `!` command cannot answer the script's prompt. Layout:
+  `s3://retreat-2026/value-self-steering/<VSS-n>-<short-name>/{logs,slurm,...}/`; record the path in the plan file.
+  `logs/` (gitignored) locally and on the cluster is only a working copy.
 
 ## How we work: `plans/` instead of Linear
 

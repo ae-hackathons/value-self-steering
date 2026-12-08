@@ -383,7 +383,7 @@ class HFSteerAPI(ModelAPI):
                 groups.setdefault((cfg.temperature, cfg.max_tokens), []).append(item)
             for items in groups.values():
                 try:
-                    outs = await asyncio.to_thread(self._generate_batch, items)
+                    outs = await asyncio.to_thread(self._generate_batch_safe, items)
                     for item, out in zip(items, outs):
                         item[3].set_result(out)
                 except Exception as e:  # noqa: BLE001
@@ -406,6 +406,22 @@ class HFSteerAPI(ModelAPI):
                         deltas[L] = torch.zeros(len(items), d_model, dtype=torch.float32)
                     deltas[L][b] += sv.activations[i].float() * float(sv.scale)
         return {L: v.to(self.device) for L, v in deltas.items()}
+
+    def _generate_batch_safe(self, items: list) -> list[ModelOutput]:
+        """_generate_batch, splitting the batch in half on CUDA OOM (VSS-6: Gemma 4 31B ran out of
+        memory at batch 32 on chain prompts). Each row carries its own steering, so splitting
+        does not change what any request sees."""
+        try:
+            return self._generate_batch(items)
+        except torch.OutOfMemoryError:
+            self._steer = {}
+            if self.device == "cuda":
+                torch.cuda.empty_cache()
+            if len(items) == 1:
+                raise
+            h = len(items) // 2
+            print(f"hfsteer: OOM at batch {len(items)}, retrying as {h} + {len(items) - h}", flush=True)
+            return self._generate_batch_safe(items[:h]) + self._generate_batch_safe(items[h:])
 
     @torch.inference_mode()
     def _generate_batch(self, items: list) -> list[ModelOutput]:

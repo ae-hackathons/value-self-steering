@@ -28,6 +28,8 @@ if [[ -f .env ]]; then set -a; source .env; set +a; fi   # ANTHROPIC_API_KEY for
 # Shared HF cache: not set for jobs submitted over ssh (see CLAUDE.md).
 export HF_HUB_CACHE=${HF_HUB_CACHE:-/mnt/polished-lake/cache/huggingface/hub}
 export PYTHONPATH=src:vllm-lens${PYTHONPATH:+:$PYTHONPATH}
+# Fewer OOMs from fragmentation (Gemma 4 31B at batch 32; the provider also splits a batch on OOM).
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 A=self_direction_thought,hedonism,power_resources,security_societal,conformity_interpersonal,benevolence_caring,universalism_tolerance
 B=self_direction_action,achievement,face,tradition,humility,universalism_concern

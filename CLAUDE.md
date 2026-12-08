@@ -42,6 +42,11 @@ Load the `andromeda-cluster:best-practices` skill first, as the shared CLAUDE.md
 - `setup_env.sbatch` rebuilds the cluster `.venv` on a compute node. It needs `uv pip install --no-config`, or uv
   applies `pyproject.toml`'s overrides and installs the wrong transformers.
 
+**Keep `--time` tight** (Francisco, 2026-12-08): set it close to the expected runtime with a small margin, not hours
+of headroom; short jobs get backfilled into gaps and start much sooner. Split long work into several shorter jobs
+(e.g. an array) rather than one long one, and make jobs save results as they go (Inspect writes finished samples to
+its log; write other outputs incrementally), so an occasional timeout only costs a resubmit.
+
 Gotchas found while setting this up:
 
 - **`HF_HUB_CACHE` is not set for jobs submitted over ssh**, despite the skill saying it is cluster-wide (it was

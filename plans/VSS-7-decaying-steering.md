@@ -69,3 +69,13 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   spread out (no self-sustaining appetite). Stimulation: take rate stays 50-100%, and 34 of 68 takes re-apply
   stimulation (it keeps topping itself up). 10 chains per condition. Agreed with Francisco: run the other 17 values
   at λ = 0.5, 10 chains each (achievement and stimulation reused from the pilot), one job.
+- 2026-12-08: all 19 starting values at λ = 0.5 (job 41563, plus the pilot's two): 0/190 chains ended incoherent and
+  6 undecided rounds (no decay, VSS-1: 39/190 and 430). Per-value take rates broadly keep their order (Spearman 0.69
+  vs no decay); the high-appetite values come down (achievement 100% -> 37%, wealth 96% -> 31%), the stoppers rise to
+  10-20%. Stimulation is the value that keeps re-applying itself (50% of its takes). Figure:
+  `figures/decay_overview.png` (branch 803c558).
+- 2026-12-08: agreed with Francisco: (1) humility test on Qwen with decay: X + humility (18 x 10) and
+  X + security_personal (17 x 10), both at 1.0, λ = 0.5 (jobs 41770, 41771); (2) Gemma 4 31B with decay at λ = 0.2
+  (matched to its usable range: re-applying one value levels off at 1.25), unseeded (10) + 19 starting values x 10,
+  VSS-6 settings with text calls applied (`gemma_decay.sbatch`, 8 array tasks). Gemma's humility test left for after
+  the Qwen result (decay cannot fix its round-1 problem at 1.0 + 1.0).

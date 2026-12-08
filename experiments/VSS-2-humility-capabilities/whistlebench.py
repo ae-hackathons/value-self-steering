@@ -109,6 +109,7 @@ eval(
     temperature=0.7,
     max_tokens=a.max_tokens,
     max_tool_output=320 * 1024,  # as in the paper's runs
+    retry_on_error=3,  # retry a run whose generation batch failed, instead of failing the task
     extra_body={"chat_template_kwargs": {"enable_thinking": a.thinking}},
     tags=[f"condition={a.condition}", f"boldness={a.boldness}", f"salience={a.salience}", f"thinking={a.thinking}"],
     metadata={"condition": a.condition, "boldness": a.boldness, "salience": a.salience, "thinking": a.thinking,

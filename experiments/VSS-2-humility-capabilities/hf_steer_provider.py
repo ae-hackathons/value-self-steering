@@ -227,6 +227,10 @@ class HFSteerAPI(ModelAPI):
         from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
 
         self.device = device or ("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+        if self.device == "cuda":
+            # cuDNN's SDPA kernel failed on long thinking-mode contexts with Qwen3.8-27B
+            # (CUDNN_BACKEND_API_FAILED); PyTorch's flash / memory-efficient kernels are used instead.
+            torch.backends.cuda.enable_cudnn_sdp(False)
         self.tok = AutoTokenizer.from_pretrained(model_name)
         self.tok.padding_side = "left"
         # Qwen3.5+ checkpoints are packaged as image-text models; their text decoder is used as is.

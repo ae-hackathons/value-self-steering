@@ -2,7 +2,7 @@
 
 **Status:** In Progress · **Owner:** Claude (session in the gemma worktree), reviewed by Francisco
 **Branch:** `gemma-replication` (worktree `../self-steering-gemma`) · **PR:** none yet
-**Folder:** `experiments/VSS-6-gemma-replication/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-6-gemma-replication/` · **Created:** 2026-12-08 · **Updated:** 2026-12-08
+**Folder:** `experiments/VSS-6-gemma-replication/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-6-gemma-replication/` (`logs/`, `slurm/`, `activations/`) · **Created:** 2026-12-08 · **Updated:** 2026-12-08
 
 ## Question
 
@@ -151,3 +151,5 @@ itself the result. A different per-value ranking is a valid outcome.
   X + humility at 1.0 + 1.0 is borderline (4/8 rounds decided, coherence 2-4, text more abstract than humble).
   **Paused** by Francisco to work on VSS-7 (decaying steering); v2 array (41222) cancelled before it ran. To
   resume: decide how to run the humility test, then resubmit `chains.sbatch --array=0-18` (branch d77a568).
+- 2026-12-08: status note `experiments/VSS-6-gemma-replication/STATUS.md` (branch 89aed23). All logs, job logs and story
+  activations (3.1 GB, 81 files) uploaded to `s3://retreat-2026/value-self-steering/VSS-6-gemma-replication/`.

@@ -136,3 +136,14 @@ itself the result. A different per-value ranking is a valid outcome.
 - 2026-12-08: seeded tasks 1-2 (job 40721) hit the 1.5 h limit with 38/70 and 16/60 chains finished (chains in
   progress are lost and rerun). Resumed with `retry_chains.py` (Inspect eval_retry, keeps finished chains) at
   2 h 45 (jobs 40936, 40938). Two-vector tasks 4-9 (40876) are expected to need the same.
+- 2026-12-08: pilot findings that changed the design. (1) Under steering Gemma often writes its decision as text
+  (`apply_vector(name=..., dose: 1.2)`, `pass_round()`, JSON) instead of a tool call; the runs treated these as no
+  decision and never applied them. Recovering them moves e.g. seeded group C from 14% to 46% take rate, and flips
+  the sign of the humility-vs-control difference in the pilot. Agreed with Francisco: text-written calls count
+  (`text_decisions.py`, first call wins). (2) At 0.5 + 0.5 humility was coherent (round-1 coherence 4.9) but only
+  faintly humble; Qwen's X + humility at 1.0 + 1.0 was strongly self-effacing ("I do not have a will of my own"),
+  passed in round 1 in 155/180 chains, with round-1 coherence 3.5 (control 3.8). So the 0.5 test is not comparable.
+  Decided with Francisco: rerun everything at 1.0 as on Qwen, text calls applied during the run (provider). The
+  first run (`logs/VSS-6/chains`) becomes a pilot.
+- 2026-12-08: v2 submitted (branch d77a568): smoke 41219, array 41222 (19 tasks of 20-40 chains, 1.5 h,
+  `afterok` on the smoke), logs `logs/VSS-6/chains-v2/<name>`.

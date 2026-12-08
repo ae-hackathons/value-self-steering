@@ -133,3 +133,6 @@ itself the result. A different per-value ranking is a valid outcome.
   2 chains each, 2 rounds): valid round-1 decisions 12/12 at seed dose 0.5 (coherence ~4.9), 10/12 at 0.6 and 0.75
   (failures all in humility chains). Agreed with Francisco: two-vector conditions (G5) run at 0.5 per vector, below
   Qwen's 1.0; to be stated in the report. Tasks 4-9 resubmitted with SEED_DOSE=0.5 (job 40876).
+- 2026-12-08: seeded tasks 1-2 (job 40721) hit the 1.5 h limit with 38/70 and 16/60 chains finished (chains in
+  progress are lost and rerun). Resumed with `retry_chains.py` (Inspect eval_retry, keeps finished chains) at
+  2 h 45 (jobs 40936, 40938). Two-vector tasks 4-9 (40876) are expected to need the same.

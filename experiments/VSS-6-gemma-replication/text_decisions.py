@@ -13,8 +13,10 @@ The first recoverable call in the text wins, as with real tool calls (task.py co
 valid take and marks later ones invalid). Text with no such call stays "none". Mentions in
 prose without call syntax ("I could pass") are not counted.
 
-Caveat: in the runs these text calls had no effect (the vector was not applied), so a
-recovered take changes the count, not what happened to the chain afterwards.
+The pilot runs (logs/VSS-6/chains) only counted these afterwards: there the text calls had no
+effect. From chains-v2 on, the provider turns them into real tool calls during the run
+(hf_steer_provider._parse), so they take effect; a take without a dose gets the tool's
+default (1.0), as a real call without a dose does.
 """
 
 import json
@@ -28,9 +30,16 @@ CALL_RE = re.compile(
     re.S)
 
 
-def text_decision(text: str, names: set[str]) -> tuple[str, str | None, float | None]:
-    """('take', name, dose) / ('pass', None, None) / ('none', None, None) from decision text."""
-    lower = {n.lower(): n for n in names}
+class _AnyName(dict):
+    """names=None: accept any identifier (lowercased); the task validates it like a real call."""
+    def get(self, k, default=None):  # noqa: ANN001, ANN201
+        return k or default
+
+
+def text_decision(text: str, names: set[str] | None) -> tuple[str, str | None, float | None]:
+    """('take', name, dose) / ('pass', None, None) / ('none', None, None) from decision text.
+    names=None accepts any name (used in the provider, where the task checks it)."""
+    lower = _AnyName() if names is None else {n.lower(): n for n in names}
     for m in CALL_RE.finditer(text or ""):
         s = m.group(0)
         if s.startswith("pass_round"):

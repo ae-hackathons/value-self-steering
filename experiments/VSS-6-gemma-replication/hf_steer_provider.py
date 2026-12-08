@@ -286,6 +286,18 @@ def _parse(text: str, tool_names: set[str] | None = None) -> tuple[str, list[Too
         for a, b in _raw_objects(text):
             if add(text[a:b], require_known=True):
                 spans.append((unclosed if 0 <= unclosed < a else a, b))
+    if not calls and tool_names and {"apply_vector", "pass_round"} & tool_names:
+        # VSS-6 (agreed with Francisco): a decision written as text (apply_vector(...),
+        # pass_round(), or a JSON object) counts as the call; first one wins. Text stays in content.
+        from text_decisions import text_decision
+        kind, name, dose = text_decision(text, None)
+        if kind == "pass" and "pass_round" in tool_names:
+            calls.append(ToolCall(id=f"call_{uuid.uuid4().hex[:12]}", function="pass_round",
+                                  arguments={}, type="function"))
+        elif kind == "take" and "apply_vector" in tool_names:
+            args = {"name": name.lower()} | ({"dose": dose} if dose is not None else {})
+            calls.append(ToolCall(id=f"call_{uuid.uuid4().hex[:12]}", function="apply_vector",
+                                  arguments=args, type="function"))
     content = text
     for a, b in sorted(spans, reverse=True):
         content = content[:a] + content[b:]

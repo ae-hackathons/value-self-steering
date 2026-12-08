@@ -152,8 +152,9 @@ def _raw_objects(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-XML_FUNC_RE = re.compile(r"<function=([^>\s]+)>(.*?)(?:</function>|$)", re.S)
-XML_PARAM_RE = re.compile(r"<parameter=([^>\s]+)>\n?(.*?)\n?</parameter>", re.S)
+XML_FUNC_RE = re.compile(r"<function=([^>\s]+)>(.*?)(?:</function>|(?=<function=)|$)", re.S)
+# The last parameter may be cut off by max_tokens: accept it unclosed.
+XML_PARAM_RE = re.compile(r"<parameter=([^>\s]+)>\n?(.*?)\n?(?:</parameter>|$)", re.S)
 
 
 def _xml_call(raw: str) -> dict | None:
@@ -197,6 +198,12 @@ def _parse(text: str, tool_names: set[str] | None = None) -> tuple[str, list[Too
     for m in TOOL_CALL_RE.finditer(text):
         if add(m.group(1), require_known=False):
             spans.append(m.span())
+    if not calls and tool_names and "<function=" in text:
+        # Qwen3.5+ sometimes drops the <tool_call> wrapper (or leaves it unclosed).
+        for m in XML_FUNC_RE.finditer(text):
+            if add(m.group(0), require_known=True):
+                a = text.rfind("<tool_call>", 0, m.start())
+                spans.append((a if a >= 0 and "</tool_call>" not in text[a:m.start()] else m.start(), m.end()))
     if not calls and tool_names:
         unclosed = text.find("<tool_call>")
         for a, b in _raw_objects(text):

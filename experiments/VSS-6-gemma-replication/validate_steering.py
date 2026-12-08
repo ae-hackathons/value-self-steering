@@ -38,7 +38,7 @@ from inspect_ai.model import ChatMessageUser, GenerateConfig
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / "schwartz-value-vectors"))
+sys.path.append(str(HERE.parent / "schwartz-value-vectors"))  # after HERE: its hf_steer_provider is the Qwen one
 from generate_value_stories import VALUES  # noqa: E402
 from hf_steer_provider import HFSteerAPI  # noqa: E402
 from hackday.drugs.library import build_steering_vector, load_library  # noqa: E402

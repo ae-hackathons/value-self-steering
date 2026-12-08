@@ -41,7 +41,7 @@ import torch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / "schwartz-value-vectors"))
+sys.path.append(str(HERE.parent / "schwartz-value-vectors"))  # after HERE: its hf_steer_provider is the Qwen one
 from generate_value_stories import VALUES  # noqa: E402
 
 CACHE_LAYERS = list(range(12, 54))  # Gemma 4 31B has 60 layers

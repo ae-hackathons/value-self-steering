@@ -147,3 +147,7 @@ itself the result. A different per-value ranking is a valid outcome.
   first run (`logs/VSS-6/chains`) becomes a pilot.
 - 2026-12-08: v2 submitted (branch d77a568): smoke 41219, array 41222 (19 tasks of 20-40 chains, 1.5 h,
   `afterok` on the smoke), logs `logs/VSS-6/chains-v2/<name>`.
+- 2026-12-08: v2 smoke (41219) passed: text-written calls now take effect (unseeded chains decided 4/4 rounds), but
+  X + humility at 1.0 + 1.0 is borderline (4/8 rounds decided, coherence 2-4, text more abstract than humble).
+  **Paused** by Francisco to work on VSS-7 (decaying steering); v2 array (41222) cancelled before it ran. To
+  resume: decide how to run the humility test, then resubmit `chains.sbatch --array=0-18` (branch d77a568).

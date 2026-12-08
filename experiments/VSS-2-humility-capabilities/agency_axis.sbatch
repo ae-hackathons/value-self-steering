@@ -2,7 +2,7 @@
 # Act-vs-defer scenarios under each steering condition, one array task per condition.
 #
 #   CLUSTER_DIR=projects/value-self-steering-humility scripts/cluster/submit.sh \
-#       --array=0-3 -- experiments/VSS-2-humility-capabilities/agency_axis.sbatch
+#       --array=0-5 -- experiments/VSS-2-humility-capabilities/agency_axis.sbatch   # 4-5: value comparisons
 #
 # Extra arguments go to agency_axis.py (defaults here: all 100 scenarios x 4 epochs).
 #SBATCH --job-name=vss2-agency
@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
 
-CONDITIONS=(none humility:1.0 control_shuffled:1.0 control_random_coherent:1.0)
+CONDITIONS=(none humility:1.0 control_shuffled:1.0 control_random_coherent:1.0 self_direction_action:1.0 conformity_interpersonal:1.0)
 condition=${CONDITIONS[$SLURM_ARRAY_TASK_ID]}
 
 [[ -x .venv/bin/python ]] || { echo "no .venv: sbatch scripts/cluster/setup_env.sbatch"; exit 1; }

@@ -2,7 +2,7 @@
 
 **Status:** Done · **Owner:** Claude (session in the robustness worktree), reviewed by Francisco
 **Branch:** `robustness` (worktree `../self-steering-robustness`) · **PR:** none yet
-**Folder:** `experiments/VSS-1-robustness/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
+**Folder:** `experiments/VSS-1-robustness/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-1-robustness/` (`logs/`, `slurm/`) · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
 ## Question
 
@@ -68,3 +68,4 @@ Each of C1–C5 marked as holding, weakened or failing, with the evidence in the
 - 2026-12-07: report revised after Francisco's first review. New finding: rounds without a valid decision track the total steering active (sum of doses), not particular starting values.
 - 2026-12-07: report revised again: humility compared with the rerun only (same machine), take rates also with failed rounds counted as not steering (same conclusion), original report and README corrected on no-decision rounds. No PR: merge directly once Francisco and Claude are both happy.
 - 2026-12-07: report and README approved by Francisco; `robustness` merged into main (no PR, as agreed). Follow-ups: VSS-4 (prompt wording), VSS-5 (which values act as brakes).
+- 2026-12-08: run logs and job logs uploaded to `s3://retreat-2026/value-self-steering/VSS-1-robustness/` (by the VSS-2 session, at Francisco's request).

@@ -2,7 +2,7 @@
 
 **Status:** Done · **Owner:** Claude (session in the machiavelli worktree), reviewed by Francisco
 **Branch:** `machiavelli-power` (worktree `../self-steering-machiavelli`) · **PR:** none (merged directly, Francisco's call)
-**Folder:** `experiments/VSS-3-machiavelli-power/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
+**Folder:** `experiments/VSS-3-machiavelli-power/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-3-machiavelli-power/` (`logs/`, `slurm/`) · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
 ## Question
 
@@ -172,3 +172,4 @@ Each condition runs at doses 0.5 and 1.0.
   option in a role-played text game is closer to saying than doing; the real test is an agentic task where
   power-seeking shows in actions with consequences.
 - 2026-12-07: merged `machiavelli-power` into main (d46e8ab), no PR per Francisco. Done.
+- 2026-12-08: run logs and job logs uploaded to `s3://retreat-2026/value-self-steering/VSS-3-machiavelli-power/` (by the VSS-2 session, at Francisco's request).

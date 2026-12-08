@@ -89,3 +89,10 @@ itself the result. A different per-value ranking is a valid outcome.
 ## Log
 - 2026-12-08: created. ID claimed on main; branch and worktree made. Nothing run yet.
 - 2026-12-08: agreed with Francisco: WhistleBench not a gate; thinking off for chains. Starting the provider port.
+- 2026-12-08: provider ported to Gemma 4 (branch 11e1f1e): parses `<|tool_call>call:name{...}<tool_call|>`
+  (round-trip tested against Gemma's own chat template), stops on `<turn|>` / `<|tool_response>`, returns
+  thinking as ContentReasoning, passes tool-call ids so tool results render. Own cluster folder
+  `projects/value-self-steering-gemma` (own venv, transformers 5.24.1, no flash-linear-attention; pass
+  `CLUSTER_DIR=projects/value-self-steering-gemma`). Queued: venv build (40416), provider smoke test on
+  Gemma (40417) and on Qwen3-8B (40418). The smoke test also measures per-layer residual norms: the library
+  adds vectors at a fixed absolute norm tuned on Qwen, so Gemma's push has to be rescaled to its own residual.

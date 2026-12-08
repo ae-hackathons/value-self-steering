@@ -88,7 +88,7 @@ scripts/cluster/pull.sh logs/value-repair   # copy results back for local analys
 
 Every job is tagged `--wckey=retreat-2026` (set in `scripts/cluster/config.sh`). Jobs use a lightweight venv (`.venv` on the cluster, HF-transformers backend, no vLLM), built by `sbatch scripts/cluster/setup_env.sbatch`. The coherence judge's `ANTHROPIC_API_KEY` is read from `.env` in the cluster copy (`chmod 600`, never synced). Each job log in `logs/slurm/` starts with the commit it ran. Analysis and report building run locally, since the cluster venv has no plotting libraries.
 
-The report's Reproducibility section lists the command behind every result. Run logs (`logs/`) are not in the repository; the notebook needs them to re-execute.
+The report's Reproducibility section lists the command behind every result. Run logs are not in the repository; the notebook needs them to re-execute. They are in the `retreat-2026` S3 bucket (AIAF AWS account), one prefix per experiment under `s3://retreat-2026/value-self-steering/` (`iterated-self-steering/`, `value-repair/`, `VSS-1-robustness/`, ...), with the per-story activations behind the value vectors in `schwartz-value-vectors/`. Copy an experiment's `logs/` back to `logs/` to re-execute its notebook.
 
 ## Credits
 

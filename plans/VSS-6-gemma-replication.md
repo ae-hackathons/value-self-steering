@@ -120,3 +120,9 @@ itself the result. A different per-value ranking is a valid outcome.
   and unseeded), full array 40587 (tasks 0-9, `afterok` on the smoke, 1.5 h each, `chains.sbatch`; logs
   `logs/VSS-6/chains/<name>`). Risk to check in the smoke: with the steep cliff, two-vector starts (X + humility,
   X + security_personal, each at 1.0) may start out incoherent, which would confound G5.
+- 2026-12-08: chain smoke (40586) ran, but showed that two-vector starts (X + humility at 1.0 each) break Gemma's
+  tool calling: 7/8 rounds without a valid decision (prose `pass_round()`, `{"name": "humility", ...}`, echoed
+  `<declaration>` markup), while unseeded chains decide fine (and took a vector in 4/4 rounds). Array tasks 4-9
+  (two-vector conditions, G5) held pending Francisco's call on their seed dose. Tasks 0-1 then ran out of GPU
+  memory at batch 32 (no chains finished); the provider now splits a batch on OOM (branch 38931df). Tasks 2-3
+  cancelled; tasks 0-3 resubmitted as 40684 (task 0) and 40685 (tasks 1-3).

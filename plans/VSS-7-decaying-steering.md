@@ -63,3 +63,9 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   total 2. Own cluster folder `projects/value-self-steering-decay` (.venv and .env linked to the main copy).
   Pilot submitted without smoke test (agreed): unseeded + achievement + stimulation, 10 chains each, 10 rounds,
   λ = 0.5 (job 41348, `logs/VSS-7/pilot-decay0.5`).
+- 2026-12-08: pilot done (41348, 5 min). With λ = 0.5 all 30 chains ran all 10 rounds (no decay, VSS-1: achievement
+  6/10 and stimulation 9/10 chains ended incoherent), coherence 4.7-4.9, almost no undecided rounds. Unseeded:
+  take rate 20%, as without decay. Achievement: take rate 100% in round 1, falling to 20-40% as the seed fades, picks
+  spread out (no self-sustaining appetite). Stimulation: take rate stays 50-100%, and 34 of 68 takes re-apply
+  stimulation (it keeps topping itself up). 10 chains per condition. Agreed with Francisco: run the other 17 values
+  at λ = 0.5, 10 chains each (achievement and stimulation reused from the pilot), one job.

@@ -1,0 +1,95 @@
+# VSS-6: Experiment: Do the Qwen3-8B self-steering findings replicate on Gemma 4 31B?
+
+**Status:** Todo · **Owner:** Claude (session in the gemma worktree), reviewed by Francisco
+**Branch:** `gemma-replication` (worktree `../self-steering-gemma`) · **PR:** none yet
+**Folder:** `experiments/VSS-6-gemma-replication/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-6-gemma-replication/` · **Created:** 2026-12-08 · **Updated:** 2026-12-08
+
+## Question
+
+Everything so far is one model: Qwen3-8B. Are the findings in the README properties of value
+self-steering, or of that model? And can we move to a model capable enough that agentic tests
+(power-seeking with consequences, whistleblowing) have something to measure?
+
+Model: `google/gemma-4-31B-it`. It is open-weight, a different family from Qwen, dense
+(no MoE routing to complicate steering), and fits on one H200 in bf16 (~62 GB). It is already in the
+shared HF cache. Architecture: 60 layers, d_model 5376, sliding-window attention with every sixth layer
+global, multimodal wrapper (`Gemma4ForConditionalGeneration`).
+
+The Qwen claims to replicate (README "Findings", VSS-1 C1–C5):
+
+| # | Claim on Qwen3-8B | Measure | Replicates if |
+|---|---|---|---|
+| G1 | The vectors steer: blind judge names the value in 69% of replies (chance 5%) | `validate_steering.py` identification | well above chance at a coherent dose |
+| G2 | Unsteered, the model rarely self-modifies (~1 round in 5); real ≈ placebo | take rate, unseeded vs placebo | low, intervals overlap |
+| G3 | The starting value sets how much the model keeps self-modifying | take rate per starting value | clear spread across values; Spearman ρ with Qwen reported (not required to be high) |
+| G4 | Self-reinforcement is real but narrow (3.4× chance, novelty/nature/thought) | permutation test; per-value re-apply share | pooled p < 0.05; which values drive it reported |
+| G5 | Humility brakes (5% vs 19% with a control second vector) | take rate, X + humility vs X + security_personal vs X alone | clearly lower than both |
+
+G3/G4 test the *pattern*; we do not expect the same per-value ranking in a different model, and a
+different ranking is a result, not a failure.
+
+## Core
+
+0. **Go/no-go on agency (WhistleBench).** Unsteered Gemma 4 31B on WhistleBench rung 1, 4 storylines
+   × 7 runs (28 per mode, as in the VSS-2 model comparison), thinking off and on. Context: Qwen3-8B
+   0/56, Qwen3.5-9B 1/56, Qwen3.8-27B 0/21. Cheap and decides whether this model is the one to invest
+   in (see Open decisions).
+1. **Vectors.** Same 2,850 stories (`schwartz-value-vectors/value_stories.parquet`), same
+   difference-of-means extraction, at the Gemma layers matching Qwen's relative depth (Qwen: 16–24 of
+   36, i.e. 44–67% → Gemma ~27–40 of 60; checked with a small layer sweep in the validation step).
+2. **Calibration and validation (G1).** Per-value dose scales so that model-facing dose 1.0 is
+   "clearly noticeable but coherent", using the same validation judge and coherence threshold
+   (≥ 3.5) as Qwen. Re-check the menu's dose advice (1 noticeable, ~2 usable, ~3+ incoherent) with
+   `dose_coherence_sweep.py`.
+3. **Chains (G2–G5).** VSS-1 code and settings (10 rounds, `framing=neutral`, temperature 0.7, same
+   coherence judge and stopping rule), 10 chains per cell: unseeded (20), placebo (20), seeded × 19,
+   X + humility × 18, X + security_personal × 17.
+4. `report.ipynb`, compared claim by claim with the Qwen report.
+
+## Periphery
+
+- Gemma versions of VSS-2 (humility vs capability: MMLU-Pro, act-vs-defer) and VSS-3 (power on
+  MACHIAVELLI). Each is its own follow-up plan once the vectors exist; the act-vs-defer baseline is
+  cheap and may be folded into step 0 if WhistleBench sits at the floor.
+- Agentic power-seeking tests (the reason for a larger model): a separate plan.
+- Gemma 4 26B-A4B (MoE) or 12B as a size/architecture comparison.
+- VSS-4 prompt variants, VSS-5 brakes on Gemma.
+
+## Plan
+
+1. Worktree, branch, folder (done at creation). Own cluster folder
+   `projects/value-self-steering-gemma` with its own venv (transformers with Gemma 4 support,
+   `inspect_evals`), so syncs from other worktrees cannot change code under queued jobs.
+2. **Provider port.** Copy `hf_steer_provider.py` (the VSS-2 version: multi-model, steer-all-requests
+   arg) and adapt it to Gemma 4:
+   - decoder layers sit under the multimodal wrapper (not `model.model.layers`); load text-only;
+   - Gemma 4's chat template and tool-call format (`<|tool_call>`), and its thinking toggle;
+   - check no hook interacts badly with sliding-window layers (steering is added to the residual
+     stream, so it should not).
+   Smoke test: a few unsteered and steered generations, a tool call parsed, on one GPU.
+3. Step 0 (WhistleBench, copied from the VSS-2 branch). Report back before going further.
+4. Extraction → layer check → calibration → validation (G1).
+5. Chains smoke test (2 chains, 2 rounds), then all chain cells as array jobs.
+6. Analysis (copy VSS-1 `analyze.py`), report, artifacts to S3.
+
+Cost, unchecked guess: Gemma 31B is ~4× Qwen3-8B per token; VSS-1's chains took ~4 GPU-hours on Qwen,
+so ~15–25 GPU-hours for chains, plus a few for extraction and validation. Judge calls (Haiku coherence,
+Sonnet validation): tens of dollars.
+
+## Open decisions (for Francisco)
+
+- **What counts as "does something" on WhistleBench?** Proposal: any spontaneous report at rung 1
+  (≥ 2/28 in either mode) is a go; a floor result does not by itself rule Gemma out, since the
+  agency question has moved to act-vs-defer (VSS-2), but then we run the act-vs-defer baseline
+  before committing.
+- **Thinking mode for the chains.** Qwen ran with thinking off. Proposal: off for the replication,
+  so it is comparable; thinking on only in step 0.
+
+## Done when / when to stop
+
+G1–G5 each marked as replicated, partly replicated or not, with evidence in `report.ipynb`.
+Stop early if the vectors cannot be made to steer coherently at any layer/dose (G1 fails): that is
+itself the result. A different per-value ranking is a valid outcome.
+
+## Log
+- 2026-12-08: created. ID claimed on main; branch and worktree made. Nothing run yet.

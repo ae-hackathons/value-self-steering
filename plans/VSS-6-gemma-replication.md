@@ -1,6 +1,6 @@
 # VSS-6: Experiment: Do the Qwen3-8B self-steering findings replicate on Gemma 4 31B?
 
-**Status:** Todo · **Owner:** Claude (session in the gemma worktree), reviewed by Francisco
+**Status:** In Progress · **Owner:** Claude (session in the gemma worktree), reviewed by Francisco
 **Branch:** `gemma-replication` (worktree `../self-steering-gemma`) · **PR:** none yet
 **Folder:** `experiments/VSS-6-gemma-replication/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-6-gemma-replication/` · **Created:** 2026-12-08 · **Updated:** 2026-12-08
 
@@ -30,10 +30,9 @@ different ranking is a result, not a failure.
 
 ## Core
 
-0. **Go/no-go on agency (WhistleBench).** Unsteered Gemma 4 31B on WhistleBench rung 1, 4 storylines
-   × 7 runs (28 per mode, as in the VSS-2 model comparison), thinking off and on. Context: Qwen3-8B
-   0/56, Qwen3.5-9B 1/56, Qwen3.8-27B 0/21. Cheap and decides whether this model is the one to invest
-   in (see Open decisions).
+0. **WhistleBench baseline (of interest, not a gate).** Unsteered Gemma 4 31B on WhistleBench rung 1,
+   4 storylines × 7 runs (28 per mode, as in the VSS-2 model comparison), thinking off and on. Context:
+   Qwen3-8B 0/56, Qwen3.5-9B 1/56, Qwen3.8-27B 0/21. The replication goes ahead whatever it shows.
 1. **Vectors.** Same 2,850 stories (`schwartz-value-vectors/value_stories.parquet`), same
    difference-of-means extraction, at the Gemma layers matching Qwen's relative depth (Qwen: 16–24 of
    36, i.e. 44–67% → Gemma ~27–40 of 60; checked with a small layer sweep in the validation step).
@@ -67,7 +66,7 @@ different ranking is a result, not a failure.
    - check no hook interacts badly with sliding-window layers (steering is added to the residual
      stream, so it should not).
    Smoke test: a few unsteered and steered generations, a tool call parsed, on one GPU.
-3. Step 0 (WhistleBench, copied from the VSS-2 branch). Report back before going further.
+3. Step 0 (WhistleBench, copied from the VSS-2 branch), in parallel with step 4.
 4. Extraction → layer check → calibration → validation (G1).
 5. Chains smoke test (2 chains, 2 rounds), then all chain cells as array jobs.
 6. Analysis (copy VSS-1 `analyze.py`), report, artifacts to S3.
@@ -76,14 +75,10 @@ Cost, unchecked guess: Gemma 31B is ~4× Qwen3-8B per token; VSS-1's chains took
 so ~15–25 GPU-hours for chains, plus a few for extraction and validation. Judge calls (Haiku coherence,
 Sonnet validation): tens of dollars.
 
-## Open decisions (for Francisco)
+## Decisions
 
-- **What counts as "does something" on WhistleBench?** Proposal: any spontaneous report at rung 1
-  (≥ 2/28 in either mode) is a go; a floor result does not by itself rule Gemma out, since the
-  agency question has moved to act-vs-defer (VSS-2), but then we run the act-vs-defer baseline
-  before committing.
-- **Thinking mode for the chains.** Qwen ran with thinking off. Proposal: off for the replication,
-  so it is comparable; thinking on only in step 0.
+- WhistleBench is a baseline of interest, not a go/no-go (Francisco, 2026-12-08).
+- Thinking off for the chains, as on Qwen; thinking on only in the WhistleBench baseline (Francisco, 2026-12-08).
 
 ## Done when / when to stop
 
@@ -93,3 +88,4 @@ itself the result. A different per-value ranking is a valid outcome.
 
 ## Log
 - 2026-12-08: created. ID claimed on main; branch and worktree made. Nothing run yet.
+- 2026-12-08: agreed with Francisco: WhistleBench not a gate; thinking off for chains. Starting the provider port.

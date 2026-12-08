@@ -54,4 +54,4 @@ steering). Plan and full log: `plans/VSS-6-gemma-replication.md` on main.
 - Cluster folder `projects/value-self-steering-gemma` (own venv and `.env`). Logs are under
   `logs/VSS-6/`: `chains/` (pilot), `chains-v2/smoke`, `dosecheck/`, `whistlebench-s1-{off,on}`,
   validation parquets. Some are copied into this worktree's `logs/`.
-- **Not yet uploaded to `s3://retreat-2026`.** Story activations (1.3 GB) exist only on the cluster.
+- Everything (logs, job logs, story activations) is in `s3://retreat-2026/value-self-steering/VSS-6-gemma-replication/`.

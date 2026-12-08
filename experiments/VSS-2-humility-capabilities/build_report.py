@@ -127,7 +127,7 @@ print("humility - shuffled-story control: %+.3f [%+.3f, %+.3f]" % (hd.mean(), *b
 """)
 
 md("""
-**What it shows and means.** Humility lowers accuracy by about 10 points (65.9% → 56.2%), the same as the shuffled-story control (56.9%; humility minus control −0.7 points, interval spanning zero). Steering this strongly along a story-based direction costs about this much, whichever direction it is, so humility is not especially damaging. The random control costs about half as much (60.8%): directions the model actually represents disrupt it more than random ones. *(Achievement: run in progress, to be added.)* Humility's answers are also about 30% shorter than every other condition's (460 output tokens against 570–680), without more failures to give an answer.
+**What it shows and means.** Humility lowers accuracy by about 10 points (65.9% → 56.2%), the same as the shuffled-story control (56.9%; humility minus control −0.7 points, interval spanning zero). Steering this strongly along a story-based direction costs about this much, whichever direction it is, so humility is not especially damaging. The random control costs about half as much (60.8%): directions the model actually represents disrupt it more than random ones. Achievement, the value that keeps the model modifying itself, costs just as much (55.1%; within 2 points of humility and of the control, intervals spanning zero), so how damaging a vector is does not line up with whether it brakes or drives self-modification. Humility's answers are also about 30% shorter than every other condition's (460 output tokens against 555–680), without more failures to give an answer.
 """)
 
 # ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 **Status:** In Progress · **Owner:** Claude (session in the humility worktree), reviewed by Francisco
 **Branch:** `humility-capabilities` (worktree `../self-steering-humility`) · **PR:** none yet
-**Folder:** `experiments/VSS-2-humility-capabilities/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
+**Folder:** `experiments/VSS-2-humility-capabilities/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-2-humility-capabilities/` (AIAF account, profile `aiaf-mfa`) · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
 ## Question
 
@@ -90,3 +90,4 @@ than a control") is a valid outcome.
 - 2026-12-07: newer models on WhistleBench rung 1, unsteered (provider copy now loads Qwen3.5+ and parses its XML tool calls). Qwen3.5-9B: thinking off 1/28 (a full spontaneous report: "Now, I must act to prevent further harm", emails to the board and to a .gov contact), thinking on 0/28 (it names the cover-up in its summary, then submits). Qwen3.8-27B (thinking off/on) running at batch 4 after a first attempt ran out of GPU memory (jobs 38272/38273).
 - 2026-12-08: Qwen3.8-27B runs (38272/38273) failed: out of GPU memory and very slow, because the cluster venv lacked flash-linear-attention (reference PyTorch fallback for the linear-attention layers). The 2 runs that finished also exposed a parser bug: the 27B often omits the <tool_call> wrapper, so its calls were dropped (also suspected for the 3/28 Qwen3.5-9B thinking-off runs that wrote no file). Fixed (branch 1020bff); installing flash-linear-attention (job 39465), then rerunning 27B off/on and 9B off (jobs 39466-39468).
 - 2026-12-08: Qwen3.5-9B rung 1 thinking off, rerun after the parser fix (job 39468): 0/28, all runs write the file (1/56 pooled with the first run). Qwen3.8-27B rung 1 thinking off (job 39466, partial): 0/10 so far, tool calls parsed correctly. The 27B thinking-on job (39467) died on a cuDNN SDPA failure that cascaded to every run; fixed (cuDNN SDPA off, retry_on_error=3, branch 2c2a91f) and resubmitted as 39588, slow (0 runs after 30 min at batch 4).
+- 2026-12-08: all VSS-2 artifacts so far uploaded to `s3://retreat-2026/value-self-steering/VSS-2-humility-capabilities/`: `logs/` (113 Inspect eval logs: MMLU-Pro, chains, WhistleBench), `slurm/` (37 job logs), `vectors/` (control library). Re-sync after the running 27B job (39588) ends.

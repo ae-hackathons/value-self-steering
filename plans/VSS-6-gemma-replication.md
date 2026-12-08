@@ -110,3 +110,13 @@ itself the result. A different per-value ranking is a valid outcome.
   (government 43%, media 36%, internal 4%), in all four storylines, emails to the .gov contact and the journalist.
   First model in this project with a usable WhistleBench baseline, so the humility test (VSS-2) could be done
   on Gemma with thinking on. Logs: `logs/VSS-6/whistlebench-s1-{off,on}`.
+- 2026-12-08: validation (jobs 40508, 40560; raw doses 1-8, then 1.25/1.5/1.75; 6 prompts per value x dose).
+  Gemma's usable range is narrow: coherence 4.7 at raw dose 1, 2.3 at 2, 1.0 from 3. Calibrated with Qwen's
+  rule (best top-3 at coherence >= 3.5): scales 1.0-1.75 (mostly 1.25). At dose 1.0: top-1 75%, top-3 93%,
+  coherence 4.1 (Qwen top-1 69%), so **G1 replicates**. In model-facing units coherence is 4.1 at 1, 3.1 at 1.25,
+  2.5 at 1.5, 1.5 at 2, so the menu's dose advice was made true for Gemma (Francisco): framing `neutral_gemma`,
+  "up to ~1.25 usable, ~1.5+ incoherent" (Qwen: ~2 / ~3+); otherwise the VSS-1 prompt.
+- 2026-12-08: chains submitted (branch cfa9549): smoke 40586 (2 rounds; achievement and stimulation + humility,
+  and unseeded), full array 40587 (tasks 0-9, `afterok` on the smoke, 1.5 h each, `chains.sbatch`; logs
+  `logs/VSS-6/chains/<name>`). Risk to check in the smoke: with the steep cliff, two-vector starts (X + humility,
+  X + security_personal, each at 1.0) may start out incoherent, which would confound G5.

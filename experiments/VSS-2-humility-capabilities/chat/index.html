@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat with steered Qwen3-8B</title>
+<!-- Adapted from the EA-1 saint project's chat/index.html. -->
+<style>
+  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; margin: 0; display: flex; height: 100vh; color: #222; }
+  #side { width: 300px; padding: 16px; border-right: 1px solid #ddd; background: #f7f7f7; overflow-y: auto; }
+  #side label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 13px; }
+  #side select, #side input, #side button, #side textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 5px; }
+  #side textarea { height: 90px; font-size: 13px; }
+  #side button { margin-top: 6px; cursor: pointer; }
+  #side .note { font-size: 12px; color: #666; margin-top: 10px; }
+  #side .row { display: flex; gap: 6px; align-items: center; } #side .row input[type=checkbox] { width: auto; }
+  #main { flex: 1; display: flex; flex-direction: column; }
+  #log { flex: 1; overflow-y: auto; padding: 16px 24px; }
+  .msg { margin: 0 0 14px; padding: 10px 14px; border-radius: 8px; white-space: pre-wrap; word-wrap: break-word; }
+  .role { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #888; margin-bottom: 4px; }
+  .system { background: #eef1f5; } .user { background: #e6f2ff; } .assistant { background: #f3f3f3; }
+  .banner { position: sticky; top: 0; background: #fff8dc; border: 1px solid #e0c96b; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+  #bar { display: flex; gap: 8px; padding: 12px 24px; border-top: 1px solid #ddd; }
+  #input { flex: 1; font: inherit; padding: 8px; height: 64px; resize: vertical; }
+  #send { padding: 0 20px; font: inherit; cursor: pointer; }
+  #status { font-size: 12px; color: #a00; padding: 0 24px 8px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <label>Steering vector</label>
+  <select id="vec"><option value="">none (unsteered)</option></select>
+  <label>Dose</label>
+  <input id="dose" type="number" value="1.0" step="0.25">
+
+  <label>System prompt (optional)</label>
+  <textarea id="sys" placeholder="empty: no system prompt"></textarea>
+
+  <label>Temperature</label>
+  <input id="temp" type="number" value="0.7" step="0.1" min="0" max="2">
+  <label>Max tokens per reply</label>
+  <input id="maxtok" type="number" value="1024" step="256">
+  <div class="row" style="margin-top:10px"><input id="think" type="checkbox"><span>thinking mode (off in all experiments)</span></div>
+
+  <button id="empty">New conversation</button>
+
+  <div class="note">Steering applies as in the experiments: the vector's per-layer directions at layers 16-24,
+    calibrated scale x dose, at every position, prompt included. Dose 1.0 is what the chains and benchmarks used.
+    You can change the vector mid-conversation: it then applies to the whole history from the next reply on.
+    The model is not told it is steered.<br><br>
+    Every conversation is saved to <code>logs/VSS-2/chat/sessions/</code>, with the steering of each reply.</div>
+</div>
+<div id="main">
+  <div id="log"></div>
+  <div id="status"></div>
+  <div id="bar">
+    <textarea id="input" placeholder="Say something… (Cmd+Enter to send)"></textarea>
+    <button id="send">Send</button>
+  </div>
+</div>
+<script>
+let messages = [], session = null, replySteer = [];
+const $ = id => document.getElementById(id);
+const steerLabel = () => $("vec").value ? `${$("vec").value} @ ${$("dose").value}` : "unsteered";
+
+function render() {
+  const log = $("log"); log.innerHTML = "";
+  const h = document.createElement("div"); h.className = "banner";
+  h.textContent = `Next reply: ${steerLabel()}${$("think").checked ? ", thinking on" : ""}.` +
+                  ($("sys").value.trim() ? " System prompt set." : " No system prompt.");
+  log.appendChild(h);
+  let a = 0;
+  messages.forEach(m => {
+    const d = document.createElement("div"); d.className = `msg ${m.role}`;
+    const r = document.createElement("div"); r.className = "role";
+    r.textContent = m.role + (m.role === "assistant" ? ` · ${replySteer[a++] || ""}` : "");
+    d.appendChild(r); d.appendChild(document.createTextNode(m.content)); log.appendChild(d);
+  });
+  log.scrollTop = log.scrollHeight;
+}
+
+async function send() {
+  const text = $("input").value.trim(); if (!text) return;
+  messages.push({role: "user", content: text}); $("input").value = ""; render();
+  $("send").disabled = true; $("status").textContent = "thinking…";
+  const sys = $("sys").value.trim();
+  const full = (sys ? [{role: "system", content: sys}] : []).concat(messages);
+  const steer = $("vec").value ? [[$("vec").value, parseFloat($("dose").value)]] : [];
+  try {
+    const r = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({messages: full, steer, session, temperature: $("temp").value,
+                            max_tokens: $("maxtok").value, thinking: $("think").checked})});
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error);
+    messages.push({role: "assistant", content: out.reply}); replySteer.push(steerLabel());
+    session = out.session; $("status").textContent = "";
+  } catch (e) { messages.pop(); $("input").value = text; $("status").textContent = "error: " + e.message; }
+  $("send").disabled = false; render();
+}
+$("send").onclick = send;
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); });
+$("empty").onclick = () => { messages = []; replySteer = []; session = null; render(); };
+["vec", "dose", "sys", "think"].forEach(id => $(id).onchange = render);
+
+fetch("/api/vectors").then(r => r.json()).then(names => {
+  if (!Array.isArray(names)) { $("status").textContent = "could not list vectors: " + names.error; return; }
+  const first = ["humility", "control_shuffled", "self_direction_action", "conformity_interpersonal"];
+  [...first.filter(n => names.includes(n)), ...names.filter(n => !first.includes(n))].forEach(n => {
+    const o = document.createElement("option"); o.value = o.textContent = n; $("vec").appendChild(o);
+  });
+  $("vec").value = "humility"; render();
+});
+render();
+</script>
+</body>
+</html>

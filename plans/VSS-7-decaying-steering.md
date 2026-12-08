@@ -58,3 +58,8 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
 - 2026-12-08: narrowed by Francisco: no floor, no placebo, 10 rounds, pilot on a couple of values at
   λ ≈ 0.5, text-written calls count; periphery and stopping rule dropped.
 - 2026-12-08: started; branch and worktree made. Nothing run yet.
+- 2026-12-08: code on branch (c5615d8): VSS-6 chain code on Qwen3-8B plus `decay` (from round 2, every active
+  dose x λ, seed included). Step 2 skipped (agreed): Qwen's existing dose sweep already gives coherence ~3.3 at
+  total 2. Own cluster folder `projects/value-self-steering-decay` (.venv and .env linked to the main copy).
+  Pilot submitted without smoke test (agreed): unseeded + achievement + stimulation, 10 chains each, 10 rounds,
+  λ = 0.5 (job 41348, `logs/VSS-7/pilot-decay0.5`).

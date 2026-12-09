@@ -116,3 +116,14 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   `logs/VSS-7/gemma-humility-decay0.2-dose0.75/`. OK criterion: >= ~80% valid round-1 decisions, coherence >= 3.5.
 - 2026-12-09: check at 0.75 + 0.75 (43239) passed: round 1 28/30 valid (93%), coherence 4.5; rounds 2-3 100%.
   Full run 43240 going ahead. Hint: power_dominance + humility passed in round 1 in 6/10 chains.
+- 2026-12-09: Gemma humility full run (43240) done; logs extracted on the cluster (`extract.sbatch`, job 43416)
+  instead of downloading 2.6 GB. Round 1 (16 common values, 10 chains each): value + humility 55%, value + personal
+  safety 61%, value alone (dose 1.0) 90%; from round 2, 100% in every condition. Personal safety is not a neutral
+  control on Gemma (on its own it stops round 1), so Francisco agreed to add tradition as a second control:
+  job 43444 (`CONTROL=tradition`, 0.75 + 0.75), extraction 43445. Tradition control: round 1 93%. Humility below
+  tradition for 10/16 values, never above; humility vs personal safety: lower for 4, higher for 6. Conclusion:
+  on Gemma humility brakes round 1 only, and no more than personal safety (a general cautious-value effect).
+  The tradition chains have no coherence scores: every judge call failed with "workspace API usage limits ...
+  regain access on 2027-01-01". **The Anthropic API key used by the judge is out of quota until 2027-01-01**, so
+  new chains can't be judged. Report section 7 added (c1dd590); merged `rounds.parquet` uploaded to S3. The raw
+  Gemma humility logs (2.6 GB) are only on the cluster, not yet in S3.

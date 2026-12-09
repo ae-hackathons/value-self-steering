@@ -35,6 +35,8 @@ COLOR = {"Independent thought": "#257de0", "Novelty & excitement": "#f47230", "H
          "Nothing active": "#dcdcdc"}
 INK, INK2 = "#191919", "#666666"
 NODE = "#3a3a3a"
+END_W = 0.07
+BAR = {"Nothing active": "#bdbdbd"}  # bar colour where the ribbon colour is too light to read as a bar
 
 PANELS = [("Qwen3-8B", 0.5, "Qwen3-8B", "Half the chains end with nothing active; the rest scatter"),
           ("Gemma 4 31B", 0.2, "Gemma 4 31B", "Every start ends in novelty or independent thought")]
@@ -98,13 +100,16 @@ def draw(ax, t: pd.DataFrame, title: str, subtitle: str, node_w=0.022, gap=0.025
             out_cur[i[0]] -= h0
             ribbon(ax, xs[k] + node_w / 2, ya, ya - h0, xs[k + 1] - node_w / 2, *in_pos[i], COLOR[i[2]])
     for (k, c), (top, bot, scale) in pos.items():
-        ax.add_patch(Rectangle((xs[k] - node_w / 2, bot), node_w, top - bot, facecolor=NODE, edgecolor="none", zorder=3))
+        end_col = k == len(STAGES) - 1
+        w = END_W if end_col else node_w  # destination bars wide and in their own colour
+        ax.add_patch(Rectangle((xs[k] - node_w / 2 if end_col else xs[k] - w / 2, bot), w, top - bot,
+                               facecolor=BAR.get(c, COLOR[c]) if end_col else NODE, edgecolor="none", zorder=3))
         share = (top - bot) / scale
         mid = (top + bot) / 2
         if k == 0:
             ax.text(xs[k] - node_w / 2 - 0.015, mid, c, ha="right", va="center", fontsize=12, color=INK)
         elif k == len(STAGES) - 1:
-            ax.text(xs[k] + node_w / 2 + 0.015, mid, f"{c}  {share:.0%}", ha="left", va="center", fontsize=12.5,
+            ax.text(xs[k] - node_w / 2 + END_W + 0.02, mid, f"{c}  {share:.0%}", ha="left", va="center", fontsize=12.5,
                     color=INK, fontweight="bold" if share >= 0.15 else "normal")
         elif share >= 0.08:
             ax.text(xs[k], top + 0.006, f"{c} {share:.0%}", ha="center", va="bottom", fontsize=9.5, color=INK2, zorder=4)
@@ -112,7 +117,7 @@ def draw(ax, t: pd.DataFrame, title: str, subtitle: str, node_w=0.022, gap=0.025
         ax.text(xs[k], 1.06, st, ha="center", va="bottom", fontsize=12, color=INK2)
     ax.text(-0.02, 1.2, title, ha="left", va="bottom", fontsize=17, fontweight="bold", color=INK, transform=ax.transData)
     ax.text(-0.02, 1.14, subtitle, ha="left", va="bottom", fontsize=13, color=INK2, transform=ax.transData)
-    ax.set_xlim(-0.02, 1.0)
+    ax.set_xlim(-0.02, 1.07)
     ax.set_ylim(-0.02, 1.27)
     ax.axis("off")
 
@@ -124,11 +129,8 @@ def main():
         d = df[(df.model == model) & (df.decay == lam) & (df.condition == "value")]
         t = chain_table(d)
         draw(ax, t, f"{title}  ({len(t)} chains)", sub)
-    used = CATS
-    handles = [Rectangle((0, 0), 1, 1, color=COLOR[c]) for c in used]
-    fig.legend(handles, used, loc="lower center", ncol=len(used), frameon=False, fontsize=12,
-               title="Colour = where the chain ends (its strongest active vector after round 10)", title_fontsize=12,
-               bbox_to_anchor=(0.5, -0.06))
+    fig.text(0.5, -0.02, "Each ribbon is coloured by where its chains end: their strongest active vector after round 10.",
+             ha="center", fontsize=12, color=INK2)
     out = HERE / "figures"
     out.mkdir(exist_ok=True)
     for ext in ("png", "pdf"):

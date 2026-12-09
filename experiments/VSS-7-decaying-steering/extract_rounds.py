@@ -3,7 +3,8 @@ per round, for the report: logs/VSS-7/rounds.parquet.
 
 For each run folder, the latest successful .eval log is used (earlier logs in a folder are
 failed or superseded attempts). Columns:
-  model, decay, start_dose (dose of the starting vector(s)), condition (unseeded | value | value+humility | value+safety | value+tradition), seed, seed_extra,
+  model, decay, start_dose (dose of the starting vector(s)), condition (unseeded | value | value+humility | value+safety | value+tradition | brake sweep), seed, seed_extra,
+  brake, brake_dose (brake sweep only),
   chain, round, decision (take | pass | none), take (value applied this round, if any),
   total_active (sum of |dose| active at the start of the round), humility_active,
   coherence, stop_reason, n_rounds, source (log path).
@@ -44,6 +45,10 @@ RUNS = [
     ("VSS-7/gemma-decay0.4/b", "Gemma 4 31B", 0.4),
     *[(f"VSS-7/gemma-humility-decay0.2-dose0.75/plus-{x}-{i}", "Gemma 4 31B", 0.2, 0.75)
       for x in ("humility", "security_personal", "tradition") for i in range(7)],
+    # brake dose-response: random starting value at 0.75 + brake at 0-1.5 (brake_dose.sbatch)
+    *[(f"VSS-7/gemma-brake-dose/{d}", "Gemma 4 31B", 0.2, 0.75)
+      for d in ["dose0", "humility-1", "humility-2", "security_personal-3", "security_personal-4",
+                "tradition-5", "tradition-6"]],
 ]
 
 
@@ -56,6 +61,8 @@ def latest_success(folder: Path):
 
 
 def condition(m: dict) -> str:
+    if m.get("brake"):
+        return "brake sweep"
     if not m["seed"]:
         return "unseeded"
     return {None: "value", "humility": "value+humility", "security_personal": "value+safety",
@@ -84,7 +91,8 @@ for rel, model, decay, *rest in RUNS:
             act = r["active_before"]
             rows.append({
                 "model": model, "decay": decay, "start_dose": start_dose, "condition": condition(m), "seed": m["seed"],
-                "seed_extra": m.get("seed_extra"), "chain": f"{rel}/{s.id}", "round": r["round"],
+                "seed_extra": m.get("seed_extra"), "brake": m.get("brake"), "brake_dose": m.get("brake_dose"),
+                "chain": f"{rel}/{s.id}", "round": r["round"],
                 "decision": r["decision"], "take": r["takes"][0]["name"] if r["takes"] else None,
                 "total_active": sum(abs(e["dose"]) for e in act),
                 "humility_active": sum(e["dose"] for e in act if e["name"] == "humility"),

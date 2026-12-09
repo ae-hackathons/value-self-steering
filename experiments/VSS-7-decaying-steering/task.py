@@ -677,7 +677,7 @@ def iterated_self_steering(
         pool = [v for v in library.names() if v not in excl and v != brake]
         draw = random.Random(sample_seed)
         starts = [draw.choice(pool) for _ in range(sampled_chains)]
-        doses = [float(x) for x in brake_doses.split(",") if x.strip()]
+        doses = [float(x) for x in str(brake_doses).split(",") if x.strip()]
         samples = [Sample(input="(iterated self-steering chain)", id=f"brake-{brake}-{d:g}-{i:02d}",
                           metadata={"seed": v, "seed_extra": brake if d else None, "seed_dose": seed_dose,
                                     "extra_dose": d, "brake": brake, "brake_dose": d})

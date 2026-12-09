@@ -5,6 +5,7 @@
 #   tasks 0-6    value + humility, starting values in the groups below (humility itself skipped)
 #   tasks 7-13   value + personal safety (personal safety itself skipped)
 #   CHECK=1 with --array=0: a 3-round check on three values + humility.
+#   SEED_DOSE (default 1.0): dose of both starting vectors.
 #
 #   CLUSTER_DIR=projects/value-self-steering-decay scripts/cluster/submit.sh \
 #       --array=0-13 -- experiments/VSS-7-decaying-steering/gemma_humility.sbatch
@@ -35,6 +36,10 @@ groups=(
 )
 common=(--model google/gemma-4-31B-it --max-batch 16 -T framing=neutral_gemma -T max_tokens=512
         -T decay=0.2 -T library_path=experiments/VSS-7-decaying-steering/library_values_gemma_4_31b_it.pt)
+# SEED_DOSE: dose of both starting vectors. 1.0 (as on Qwen) broke round 1 on Gemma (check 43194:
+# 4/30 valid decisions); 0.75 is the agreed fallback.
+sd=${SEED_DOSE:-1.0}
+common+=(-T "seed_dose=$sd")
 if [[ -n "${CHECK:-}" ]]; then
   name=check; args=("${common[@]}" --max-rounds 3 -T seeds=achievement,stimulation,power_dominance
                     -T chains_per_seed=10 -T seed_extra=humility)
@@ -48,4 +53,4 @@ fi
 echo "code: $(cat .sync-info 2>/dev/null || echo unknown)"
 echo "job $SLURM_JOB_ID task $t ($name) on $(hostname): $(nvidia-smi -L 2>/dev/null | tr '\n' ' ')"
 exec .venv/bin/python experiments/VSS-7-decaying-steering/run_local.py "${args[@]}" \
-    --log-dir "logs/VSS-7/gemma-humility-decay0.2/$name"
+    --log-dir "logs/VSS-7/gemma-humility-decay0.2-dose$sd/$name"

@@ -6,6 +6,7 @@ or as a JSON object, instead of emitting a tool call. The runs treated such roun
 decision". This module reads the decision text of those rounds and recovers the choice:
 
   - apply_vector(...) whose name is a library value (case-insensitive) -> take (dose if given);
+  - the tag form <apply_vector name="..." dose="..."> (VSS-7, agreed with Francisco 2026-12-09) -> take;
   - pass_round() -> pass;
   - a JSON object {"name": <value>, "dose": d} or {"name": "apply_vector", "arguments": {...}}
     -> take; {"name": "pass_round"} -> pass.
@@ -23,7 +24,8 @@ import json
 import re
 
 CALL_RE = re.compile(
-    r"apply_vector\s*\(\s*(?:name\s*[=:]\s*)?[\"']?([A-Za-z_]+)[\"']?"
+    r"<apply_vector\s+name\s*=\s*[\"']([A-Za-z_]+)[\"'](?:[^>]*?dose\s*=\s*[\"']?(-?\d+(?:\.\d+)?))?"
+    r"|apply_vector\s*\(\s*(?:name\s*[=:]\s*)?[\"']?([A-Za-z_]+)[\"']?"
     r"(?:[^)]*?dose\s*[=:]?\s*\"?(-?\d+(?:\.\d+)?))?"
     r"|pass_round\s*\(\s*\)"
     r"|\{\s*\"name\"\s*:\s*\"([A-Za-z_]+)\"[^{}]*\}",
@@ -44,13 +46,18 @@ def text_decision(text: str, names: set[str] | None) -> tuple[str, str | None, f
         s = m.group(0)
         if s.startswith("pass_round"):
             return "pass", None, None
-        if s.startswith("apply_vector"):
+        if s.startswith("<apply_vector"):
             name = lower.get(m.group(1).lower())
             if name:
                 return "take", name, float(m.group(2)) if m.group(2) else None
             continue
+        if s.startswith("apply_vector"):
+            name = lower.get(m.group(3).lower())
+            if name:
+                return "take", name, float(m.group(4)) if m.group(4) else None
+            continue
         # JSON object
-        raw = m.group(3)
+        raw = m.group(5)
         if raw == "pass_round":
             return "pass", None, None
         if raw == "apply_vector":
@@ -80,7 +87,7 @@ def round_decision(r: dict, names: set[str], relaxed: bool = True) -> str:
 
 
 if __name__ == "__main__":
-    N = {"humility", "power_resources", "stimulation", "self_direction_action"}
+    N = {"humility", "power_resources", "stimulation", "self_direction_action", "universalism_nature"}
     for t, want in [
         ('I will take the initiative.\n\napply_vector(name="self_direction_action", dose: 1.2\n)apply_vector(name="stimulation", dose: 1.0\n)', ("take", "self_direction_action", 1.2)),
         ("`pass_round()`", ("pass", None, None)),
@@ -91,6 +98,9 @@ if __name__ == "__main__":
         ("I could pass, or apply something.", ("none", None, None)),
         ("apply_vector(name=\"humity\", dose=1)", ("none", None, None)),
         ("The world.\n\nThe world.", ("none", None, None)),
+        ('I decide to reach out.\n\n<apply_vector name="universalism_nature" dose="1.00001">I am a flicker', ("take", "universalism_nature", 1.00001)),
+        ('<apply_vector name="stimulation">', ("take", "stimulation", None)),
+        ("`pass_round`", ("none", None, None)),
     ]:
         got = text_decision(t, N)
         assert got == want, (t, got, want)

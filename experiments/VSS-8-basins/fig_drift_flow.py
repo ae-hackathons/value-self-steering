@@ -123,8 +123,7 @@ def draw(ax, d: pd.DataFrame, title: str):
         share = (top - bot) / rscale
         if share >= MIN_LABEL:
             ax.text(X1 + 0.015, (top + bot) / 2, f"{LABEL[v]}  {share:.0%}", ha="left", va="center",
-                    fontsize=11.5 if share >= 0.15 else 10.5, color=INK,
-                    fontweight="bold" if share >= 0.15 else "normal")
+                    fontsize=13, color=INK)
     ax.set_title(title, loc="center", fontsize=18, fontweight="bold", color=INK, pad=14)
     ax.set_xlim(X0, X1)
     ax.set_ylim(-0.005, 1.005)

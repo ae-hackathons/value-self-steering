@@ -2,7 +2,8 @@
 Right: each chain's strongest active vector after round 10 (or nothing active). Ribbons run from each starting
 group to each end value and fade from the start group's colour to the end group's colour.
 
-    .venv-local/bin/python experiments/VSS-8-basins/fig_drift_flow.py    # -> figures/drift_flow.{png,pdf}
+    .venv-local/bin/python experiments/VSS-8-basins/fig_drift_flow.py
+    # -> figures/drift_flow.{png,pdf} (a label per value) and drift_flow_groups.{png,pdf} (a label per group)
 Needs logs/VSS-8/states.parquet (extract_states.py).
 """
 from pathlib import Path
@@ -87,7 +88,17 @@ def ribbon(ax, x0, y0a, y0b, x1, y1a, y1b, c0, c1):
     im.set_clip_path(patch)
 
 
-def draw(ax, d: pd.DataFrame, title: str):
+def group_spans(pos: dict) -> dict:
+    """Group -> (top, bottom, values) from the per-value spans."""
+    out = {}
+    for v, (top, bot) in pos.items():
+        g = group(v)
+        t, b, vs = out.get(g, (top, bot, []))
+        out[g] = (max(t, top), min(b, bot), vs + [v])
+    return out
+
+
+def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
     start = d[(d["round"] == 1) & ~d.after_last].set_index("chain").seed
     e = d[d.after_last].set_index("chain")
     x = e[V].to_numpy(dtype=float)
@@ -127,12 +138,21 @@ def draw(ax, d: pd.DataFrame, title: str):
     # strips and labels
     for v, (top, bot) in lpos.items():
         ax.add_patch(Rectangle((X0, bot), STRIP, top - bot, facecolor=GCOLOR[group(v)], edgecolor="none", zorder=3))
-        ax.text(X0 - 0.015, (top + bot) / 2, LABEL[v], ha="right", va="center", fontsize=10, color=INK)
+        if not by_group:
+            ax.text(X0 - 0.015, (top + bot) / 2, LABEL[v], ha="right", va="center", fontsize=10, color=INK)
+    if by_group:
+        for g, (top, bot, _) in group_spans(lpos).items():
+            ax.text(X0 - 0.015, (top + bot) / 2, g, ha="right", va="center", fontsize=13, color=INK)
     labels = []
     for v, (top, bot) in rpos.items():
         ax.add_patch(Rectangle((X1 - STRIP, bot), STRIP, top - bot,
                                facecolor=STRIP_COLOR.get(group(v), GCOLOR[group(v)]), edgecolor="none", zorder=3))
-        labels.append(((top + bot) / 2, f"{endlabel[v]}  {(top - bot) / rscale:.0%}"))
+        if not by_group:
+            labels.append(((top + bot) / 2, f"{endlabel[v]}  {(top - bot) / rscale:.0%}"))
+    if by_group:
+        for g, (top, bot, vs) in group_spans(rpos).items():
+            share = sum(rpos[v][0] - rpos[v][1] for v in vs) / rscale
+            labels.append(((top + bot) / 2, f"{g}  {share:.0%}"))
     # spread labels so neighbours are at least MIN_SEP apart; a short leader line marks any that moved
     ys = [y for y, _ in labels]
     adj = list(ys)
@@ -155,14 +175,17 @@ def draw(ax, d: pd.DataFrame, title: str):
 
 def main():
     df = pd.read_parquet(ROOT / "logs/VSS-8/states.parquet")
-    fig, axes = plt.subplots(1, 2, figsize=(20, 8.5), gridspec_kw={"wspace": 0.85})
-    for ax, (model, lam) in zip(axes, PANELS):
-        draw(ax, df[(df.model == model) & (df.decay == lam) & (df.condition == "value")], model)
     out = HERE / "figures"
     out.mkdir(exist_ok=True)
-    for ext in ("png", "pdf"):
-        fig.savefig(out / f"drift_flow.{ext}", dpi=200, bbox_inches="tight")
-    print(f"wrote {out / 'drift_flow.png'}")
+    # drift_flow: a label per value; drift_flow_groups: same picture, a label per Schwartz group
+    for name, by_group in (("drift_flow", False), ("drift_flow_groups", True)):
+        fig, axes = plt.subplots(1, 2, figsize=(20, 8.5), gridspec_kw={"wspace": 0.85})
+        for ax, (model, lam) in zip(axes, PANELS):
+            draw(ax, df[(df.model == model) & (df.decay == lam) & (df.condition == "value")], model, by_group)
+        for ext in ("png", "pdf"):
+            fig.savefig(out / f"{name}.{ext}", dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        print(f"wrote {out / (name + '.png')}")
 
 
 if __name__ == "__main__":

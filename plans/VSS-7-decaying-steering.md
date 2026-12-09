@@ -107,3 +107,10 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   and rounds.parquet to S3 pending: the aiaf-mfa session expired (needs `! aws-aiaf-mfa <code>`). Staged locally in
   the decay worktree under `logs/VSS-7/` and `logs/slurm-vss7/`.
 - 2026-12-09: logs, job logs and `rounds.parquet` uploaded to `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (30 files, 1.85 GB).
+- 2026-12-09: Gemma humility test (agreed: check first, full run right after if OK). Check at 1.0 + 1.0 (job 43194;
+  achievement, stimulation, power_dominance + humility, 3 rounds): only 4/30 valid round-1 decisions (coherence 3.0;
+  degenerate repetition, prose, tag-style calls), valid from round 2 once decayed; full run (43195) cancelled
+  before it started. Agreed with Francisco: count the tag form `<apply_vector name=... dose=...>` as a call (bare
+  `pass_round` without parentheses still does not count), and start both vectors at 0.75. Check 43239, full run
+  43240 (`afterok`; X + humility 18 values, X + personal safety 17 values, 10 chains each, λ = 0.2), logs
+  `logs/VSS-7/gemma-humility-decay0.2-dose0.75/`. OK criterion: >= ~80% valid round-1 decisions, coherence >= 3.5.

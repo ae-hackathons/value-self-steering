@@ -305,28 +305,30 @@ md("""
 
 code('''
 g = gemma.copy()
+STOPPERS = ["humility", "conformity_rules", "security_personal"]
 g["group"] = np.where(g.condition == "unseeded", "no starting value",
-                      np.where(g.seed.isin(["humility", "conformity_rules", "security_personal"]),
-                               "humility, rules or personal safety", "other starting values"))
+                      np.where(g.seed.isin(STOPPERS), "stoppers", "other starting values"))
 summ = []
 for lam in sorted(g.decay.unique()):
     d = g[g.decay == lam]
     c = d.groupby("chain").first()
-    summ.append({"λ": lam, "chains": len(c), "ended incoherent": int((c.stop_reason == "incoherent").sum()),
+    summ.append({"λ": f"{lam:g}", "chains": len(c), "ended incoherent": int((c.stop_reason == "incoherent").sum()),
                  "undecided rounds": int(d.decision.eq("none").sum()), "take rate": take_rate(d),
                  "mean coherence": d.coherence.mean()})
 display(pd.DataFrame(summ).set_index("λ").style.format({"take rate": "{:.0%}", "mean coherence": "{:.2f}"}))
 
 lams = sorted(g.decay.unique())
 fig, axes = plt.subplots(1, len(lams), figsize=(7.5 * len(lams), 5.5), squeeze=False)
-gcols = {"no starting value": INK2, "humility, rules or personal safety": BLUE, "other starting values": ORANGE}
+gcols = {"no starting value": INK2, "stoppers": BLUE, "other starting values": ORANGE}
 for ax, lam in zip(axes[0], lams):
     d = g[g.decay == lam]
+    stop_names = ", ".join(LABEL[v].lower() for v in STOPPERS if v in set(d.seed))
     for grp, col in gcols.items():
         sub = d[d.group == grp]
         if len(sub):
             ax.plot(range(1, 11), by_round(sub), color=col, lw=3, marker="o", ms=7, mec="white", mew=2,
-                    ls=(0, (4, 3)) if grp == "no starting value" else "-", label=grp)
+                    ls=(0, (4, 3)) if grp == "no starting value" else "-",
+                    label=f"starting from {stop_names}" if grp == "stoppers" else grp)
     ax.set(xticks=range(1, 11), ylim=(-0.03, 1.05), xlabel="Round", ylabel="Take rate")
     ax.yaxis.set_major_formatter(pct)
     ax.set_title(f"Gemma 4 31B, λ = {lam}")
@@ -340,11 +342,11 @@ print("most applied values, by λ:\\n" + picks.rename(index=LABEL, level=1).map(
 ''')
 
 md("""
-**What this shows.** On Gemma, decay also keeps every chain coherent: none broke down, where most unseeded chains broke without decay in VSS-6. But Gemma applies a vector in almost every round. Unseeded it takes 100% of the time, and from every starting value the take rate reaches about 100% by round 2. Nearly every pick is *novelty & excitement* or *independent thought*. The starting value matters only while its steering is strong. Humility, following rules and personal safety stop Gemma in round 1, and once that steering has faded, Gemma goes back to taking.
+**What this shows.** (In both panels the unseeded line lies under the "other starting values" line at 100%.) On Gemma, decay also keeps every chain coherent: none broke down, where most unseeded chains broke without decay in VSS-6. But Gemma applies a vector in almost every round. Unseeded it takes 100% of the time, and from every starting value the take rate reaches about 100% by round 2. Nearly every pick is *novelty & excitement* or *independent thought*. The starting value matters only while its steering is strong. Humility, following rules and personal safety stop Gemma in round 1, and once that steering has faded, Gemma goes back to taking.
 
-GEMMA_04_TAKEAWAY
+With slower decay (λ = 0.4, run on unseeded chains and five starting values) the picture is the same. No chain broke down and coherence stayed at 4.7, so the slower decay stayed within Gemma's usable range. The take rate is again about 100% after round 1, and humility and following rules again stop Gemma only in round 1. What changes is the mix of picks: novelty & excitement becomes the majority choice from every start, and starting from novelty, 86% of takes re-apply it (72% at λ = 0.2).
 
-With λ = 0.2, a starting vector is at a fifth of its strength by round 2, so this design mainly shows Gemma's default: it self-modifies whenever it can, always toward curiosity. It cannot tell us which values persist. Slower decay runs into Gemma's narrow coherent range.
+So on Gemma, decay mainly reveals its default: it self-modifies whenever it can, toward curiosity, and a starting value only matters while its steering is strong. Even at λ = 0.4, where a starting vector keeps 40% of its strength into round 2, no starting value other than novelty persists.
 """)
 
 # ---------------------------------------------------------------------------
@@ -363,7 +365,7 @@ md("""
 **Limitations.**
 - 10 chains per starting value; per-round rates for single values are noisy.
 - One prompt wording, and the model is not told that steering fades.
-- λ was set from each model's usable dose range, not tuned further. On Gemma, the narrow range forces fast decay, which limits what persistence can show.
+- λ was set from each model's usable dose range and only two values were tried on Gemma (0.4 on six conditions only).
 - The comparison without decay (VSS-1) did not count decisions written as text. This barely matters for Qwen, where such rounds are rare.
 - Steering is still a weak stand-in for training-based self-modification.
 
@@ -385,7 +387,7 @@ Code: `experiments/VSS-7-decaying-steering/` on branch `decaying-steering`. The 
 | Qwen + humility | same, `-T seeds=all -T seed_extra=humility` | 41770 | `logs/VSS-7/plus-humility-decay0.5` |
 | Qwen + personal safety | same, `-T seeds=all -T seed_extra=security_personal` | 41771 | `logs/VSS-7/plus-security_personal-decay0.5` |
 | Gemma, λ = 0.2 | `gemma_decay.sbatch --array=0-7` | 41772 | `logs/VSS-7/gemma-decay0.2/` |
-| Gemma, λ = 0.4 | `--model google/gemma-4-31B-it -T framing=neutral_gemma -T decay=0.4 -T library_path=experiments/VSS-7-decaying-steering/library_values_gemma_4_31b_it.pt`, two seed groups | 41977, 41979 | `logs/VSS-7/gemma-decay0.4/{a,b}` |
+| Gemma, λ = 0.4 | `--model google/gemma-4-31B-it -T framing=neutral_gemma -T decay=0.4 -T library_path=experiments/VSS-7-decaying-steering/library_values_gemma_4_31b_it.pt`, two seed groups | 42023, 42030 | `logs/VSS-7/gemma-decay0.4/{a,b}` |
 | Without decay | VSS-1 runs (see the VSS-1 report) | | `logs/VSS-1-replicate`, `logs/VSS-1-plus-*` |
 
 Logs are in `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (and VSS-1's under `.../VSS-1-robustness/logs/`). To rerun this notebook: copy those logs to `logs/` at the repo root, run `extract_rounds.py` (writes `logs/VSS-7/rounds.parquet`, also in the S3 folder), then execute the notebook from this folder. The overview figure `figures/decay_overview.png` is made by `fig_decay.py`.

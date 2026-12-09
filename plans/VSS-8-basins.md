@@ -1,6 +1,6 @@
 # VSS-8: Experiment: When a model steers itself for several rounds, does it end up in the same few states whatever it started from?
 
-**Status:** Todo · **Owner:** Claude, reviewed by Francisco · **Branch:** none yet · **PR:** none yet
+**Status:** In Progress · **Owner:** Claude, reviewed by Francisco · **Branch:** `basins` (worktree `../self-steering-basins`) · **PR:** none yet
 **Folder:** `experiments/VSS-8-basins/` · **Created:** 2026-12-09 · **Updated:** 2026-12-09
 
 ## Question
@@ -72,3 +72,10 @@ valid outcome.
 ## Log
 - 2026-12-09: created, from Francisco's question while planning the hackathon submission. Phase 1
   (existing logs) first.
+- 2026-12-09: phase 1 started. `extract_states.py` (per-round state of all 19 values; cluster job 44996 for the
+  Gemma humility/sweep logs) -> `logs/VSS-8/states.parquet`, 2,690 chains. First results: Gemma (λ 0.2) ends in
+  novelty (61%) or independent thought (39%) from every one of 19 starts; 95% of its picks are openness values
+  (21% by chance). Qwen (λ 0.5): 48% of chains end with nothing active, the rest spread over justice, humility,
+  novelty, independent thought; picks openness 44% / self-transcendence 28% / conservation 22% /
+  self-enhancement 6% (chance 21/26/32/21). Start dependence is significant but small (mutual information
+  vs chain-level permutation). Figure: `figures/basin_flow.png` (alluvial, start -> rounds 3, 6 -> end).

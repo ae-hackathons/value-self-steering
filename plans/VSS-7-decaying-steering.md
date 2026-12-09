@@ -147,5 +147,5 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
 - 2026-12-09: Francisco's review of the report addressed (setup, measures as bullets, breakdown panel in section 1,
   section 3 now plots the starting value's active dose, section 5 a plot, Gemma humility sections merged into one
   around the dose sweep, coherence claims for Gemma dropped). `rounds.parquet` gained `seed_active`, rebuilt and
-  re-uploaded. Interesting results to keep: Gemma self-modifies in every round even unseeded (Qwen ~25%), mostly
+  re-uploaded. Interesting results to keep: Gemma self-modifies in every round even unseeded (Qwen ~20%), mostly
   novelty / independent thought; on Gemma personal safety, not humility, is the dose-dependent brake.

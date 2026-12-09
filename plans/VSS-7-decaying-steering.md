@@ -144,3 +144,8 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   (24 none at 1.0, 39 at 1.25), earlier than tradition. Rounds 2-3: 100% take everywhere. Conclusion: on Gemma
   personal safety is the dose-dependent brake, humility breaks output before it can brake strongly; no lasting
   effect. Report section 8 (commit on `decaying-steering`); merged rounds.parquet re-uploaded to S3.
+- 2026-12-09: Francisco's review of the report addressed (setup, measures as bullets, breakdown panel in section 1,
+  section 3 now plots the starting value's active dose, section 5 a plot, Gemma humility sections merged into one
+  around the dose sweep, coherence claims for Gemma dropped). `rounds.parquet` gained `seed_active`, rebuilt and
+  re-uploaded. Interesting results to keep: Gemma self-modifies in every round even unseeded (Qwen ~25%), mostly
+  novelty / independent thought; on Gemma personal safety, not humility, is the dose-dependent brake.

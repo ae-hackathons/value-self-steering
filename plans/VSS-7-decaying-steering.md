@@ -79,3 +79,14 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   (matched to its usable range: re-applying one value levels off at 1.25), unseeded (10) + 19 starting values x 10,
   VSS-6 settings with text calls applied (`gemma_decay.sbatch`, 8 array tasks). Gemma's humility test left for after
   the Qwen result (decay cannot fix its round-1 problem at 1.0 + 1.0).
+- 2026-12-09: Qwen humility test with decay (41770, 41771; 17 starting values common to all three conditions, 10
+  chains each, λ = 0.5): take rate value alone 32%, **+ humility 14%**, + personal safety 29%; humility lower than
+  the control for 15/17 values; high-appetite starts round 1: 96% / 54% / 88%. Coherence 4.7 in all three and no
+  chain incoherent, so unlike VSS-1 the brake is not confounded with degradation. Open: the effect persists into
+  rounds 5-10 (14% vs 22%) after humility has decayed below 6% of its dose; check whether the model re-applies
+  humility or early passes keep steering low.
+- 2026-12-09: Gemma with decay λ = 0.2 (41772; unseeded 10 + 19 x 10): no chain incoherent, coherence 4.9;
+  take rate 100% unseeded, 99% seeded (100% from round 5), picks nearly all stimulation or self_direction_thought.
+  The starting value only matters in round 1 (humility, conformity_rules, security_personal: 0% take in round 1).
+  λ = 0.2 removes the seed by round 3, so this shows Gemma's default (always self-modify, toward curiosity), not
+  persistence. Possible next step: λ = 0.4 on a few values (steady state ~1.7, near Gemma's coherence cliff).

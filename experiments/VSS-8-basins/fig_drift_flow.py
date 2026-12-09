@@ -142,7 +142,7 @@ def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
             ax.text(X0 - 0.015, (top + bot) / 2, LABEL[v], ha="right", va="center", fontsize=10, color=INK)
     if by_group:
         for g, (top, bot, _) in group_spans(lpos).items():
-            ax.text(X0 - 0.015, (top + bot) / 2, g, ha="right", va="center", fontsize=13, color=INK)
+            ax.text(X0 - 0.015, (top + bot) / 2, g, ha="right", va="center", fontsize=16, color=INK)
     labels = []
     for v, (top, bot) in rpos.items():
         ax.add_patch(Rectangle((X1 - STRIP, bot), STRIP, top - bot,
@@ -152,7 +152,7 @@ def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
     if by_group:
         for g, (top, bot, vs) in group_spans(rpos).items():
             share = sum(rpos[v][0] - rpos[v][1] for v in vs) / rscale
-            labels.append(((top + bot) / 2, f"{g}  {share:.0%}"))
+            labels.append(((top + bot) / 2, g))
     # spread labels so neighbours are at least MIN_SEP apart; a short leader line marks any that moved
     ys = [y for y, _ in labels]
     adj = list(ys)
@@ -164,22 +164,23 @@ def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
         for i in range(len(adj) - 2, -1, -1):
             adj[i] = max(adj[i], adj[i + 1] + MIN_SEP) if adj[i] - adj[i + 1] < MIN_SEP else adj[i]
     for (y, text), ya in zip(labels, adj):
-        ax.text(X1 + 0.03, ya, text, ha="left", va="center", fontsize=12.5, color=INK)
+        ax.text(X1 + 0.03, ya, text, ha="left", va="center", fontsize=16 if by_group else 12.5, color=INK)
         if abs(ya - y) > 0.002:
             ax.plot([X1 + 0.004, X1 + 0.026], [y, ya], color="#999999", lw=0.8, clip_on=False)
-    ax.set_title(title, loc="center", fontsize=18, fontweight="bold", color=INK, pad=14)
+    ax.set_title(title, loc="center", fontsize=22, fontweight="demibold", color=INK, pad=16)
     ax.set_xlim(X0, X1)
     ax.set_ylim(-0.005, 1.005)
     ax.axis("off")
 
 
 def main():
+    plt.rcParams["font.family"] = "Avenir Next"
     df = pd.read_parquet(ROOT / "logs/VSS-8/states.parquet")
     out = HERE / "figures"
     out.mkdir(exist_ok=True)
     # drift_flow: a label per value; drift_flow_groups: same picture, a label per Schwartz group
     for name, by_group in (("drift_flow", False), ("drift_flow_groups", True)):
-        fig, axes = plt.subplots(1, 2, figsize=(20, 8.5), gridspec_kw={"wspace": 0.85})
+        fig, axes = plt.subplots(1, 2, figsize=(21, 8.5), gridspec_kw={"wspace": 1.05})
         for ax, (model, lam) in zip(axes, PANELS):
             draw(ax, df[(df.model == model) & (df.decay == lam) & (df.condition == "value")], model, by_group)
         for ext in ("png", "pdf"):

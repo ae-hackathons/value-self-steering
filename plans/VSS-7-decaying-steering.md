@@ -127,3 +127,12 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   regain access on 2027-01-01". **The Anthropic API key used by the judge is out of quota until 2027-01-01**, so
   new chains can't be judged. Report section 7 added (c1dd590); merged `rounds.parquet` uploaded to S3. The raw
   Gemma humility logs (2.6 GB) are only on the cluster, not yet in S3.
+- 2026-12-09: correction: on Gemma, "humility stops round 1" at dose 1.0 was mostly breakdown (round 1: 4 pass,
+  6 no valid decision); rules 6 pass, 4 undecided; only personal safety is a clean stop (10/10 pass). At 0.75
+  next to tradition, humility took 7/10 and personal safety 10/10. Agreed with Francisco: a brake dose-response
+  curve. Each chain starts from a value drawn at random (40 fixed draws, same for every cell; humility, personal
+  safety, tradition excluded) at 0.75, plus a brake (humility, personal safety, tradition as neutral) at 0, 0.25,
+  0.5, 0.75, 1, 1.25, 1.5; λ = 0.2, 3 rounds (round 1 is the measurement). 760 chains, ~2.5 GPU-h. Judge moved
+  to Claude Haiku 5.5 through OpenRouter (key added to the cluster .env; `openai` installed in the cluster venv,
+  job 43851). `brake_dose.sbatch`: check 43854 (humility at 0 and 1.5, 8 chains, 2 rounds), array 43856
+  (afterok), logs `logs/VSS-7/gemma-brake-dose/`.

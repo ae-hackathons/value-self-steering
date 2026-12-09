@@ -114,3 +114,5 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   `pass_round` without parentheses still does not count), and start both vectors at 0.75. Check 43239, full run
   43240 (`afterok`; X + humility 18 values, X + personal safety 17 values, 10 chains each, λ = 0.2), logs
   `logs/VSS-7/gemma-humility-decay0.2-dose0.75/`. OK criterion: >= ~80% valid round-1 decisions, coherence >= 3.5.
+- 2026-12-09: check at 0.75 + 0.75 (43239) passed: round 1 28/30 valid (93%), coherence 4.5; rounds 2-3 100%.
+  Full run 43240 going ahead. Hint: power_dominance + humility passed in round 1 in 6/10 chains.

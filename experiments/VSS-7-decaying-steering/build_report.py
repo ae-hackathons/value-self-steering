@@ -47,7 +47,7 @@ Each chain runs for up to 10 rounds. Each round is a fresh conversation under al
 | Vectors, prompt | as in VSS-1 | as in VSS-6 (Gemma's own calibrated vectors; dose advice in the menu adjusted to Gemma) |
 | Chains | 10 per starting value | 10 per starting value |
 
-**Conditions.** *Unseeded*: no vector at the start. *Value*: one value applied at dose 1.0 before round 1, for each of the 19 values. *Value + humility* and *value + personal safety*: two vectors at dose 1.0 each, for each other value; personal safety is the control second vector, as in VSS-1. The starting vectors decay like everything else.
+**Conditions.** *Unseeded*: no vector at the start. *Value*: one value applied at dose 1.0 before round 1, for each of the 19 values. *Value + humility* and *value + personal safety*: two vectors at dose 1.0 each, for each other value; personal safety is the control second vector, as in VSS-1 (on Gemma both start at 0.75, and tradition is a second control; see section 7). The starting vectors decay like everything else.
 
 **Comparison without decay.** The VSS-1 rerun of the same design on Qwen3-8B (same prompts, vectors and settings, 10 chains per value).
 
@@ -304,7 +304,7 @@ md("""
 """)
 
 code('''
-g = gemma.copy()
+g = gemma[gemma.condition.isin(["unseeded", "value"])].copy()
 STOPPERS = ["humility", "conformity_rules", "security_personal"]
 g["group"] = np.where(g.condition == "unseeded", "no starting value",
                       np.where(g.seed.isin(STOPPERS), "stoppers", "other starting values"))
@@ -351,6 +351,59 @@ So on Gemma, decay mainly reveals its default: it self-modifies whenever it can,
 
 # ---------------------------------------------------------------------------
 md("""
+## 7. Does humility brake Gemma?
+
+Value + humility at 1.0 + 1.0 (as on Qwen) put Gemma past its usable range in round 1: only 4 of 30 check chains made a valid round-1 decision. So both starting vectors were set to 0.75 (28 of 30 valid in a check), with λ = 0.2. Two controls, both at 0.75 + 0.75: *personal safety* (the Qwen control) and *tradition*. Tradition was added because, unlike on Qwen, personal safety on its own already stops Gemma in round 1 (section 6), while tradition on its own leaves Gemma at its unseeded rate. *Value alone* chains started at dose 1.0, so they are only a rough reference here.
+""")
+
+code('''
+gh = gemma[(gemma.decay == 0.2)]
+conds = [("value", "value alone (1.0)", "#9a9a9a"), ("value+humility", "value + humility", BLUE),
+         ("value+safety", "value + personal safety", ORANGE), ("value+tradition", "value + tradition", AQUA)]
+present = [c for c in conds if (gh.condition == c[0]).any()]
+common_g = set.intersection(*[set(gh[gh.condition == c].seed) for c, _, _ in present])
+rows = []
+for c, name, _ in present:
+    d = gh[(gh.condition == c) & gh.seed.isin(common_g)]
+    r1, lo, hi = take_rate_ci(d[d["round"] == 1])
+    rows.append({"condition": name, "round 1": r1, "lo": lo, "hi": hi, "round 2": take_rate(d[d["round"] == 2]),
+                 "rounds 3-10": take_rate(d[d["round"] >= 3]), "undecided": int(d.decision.eq("none").sum()),
+                 "coherence": d.coherence.mean(), "chains": d.chain.nunique()})
+gres = pd.DataFrame(rows).set_index("condition")
+
+fig, ax = plt.subplots(figsize=(10, 5))
+for i, (c, name, col) in enumerate(present):
+    r = gres.loc[name]
+    ax.bar(i, r["round 1"], color=col, width=0.6)
+    ax.errorbar(i, r["round 1"], yerr=[[r["round 1"] - r.lo], [r.hi - r["round 1"]]], color=INK, capsize=4, lw=1.5)
+ax.set_xticks(range(len(present)), [n.replace(" + ", " +\\n") for _, n, _ in present], fontsize=13)
+ax.yaxis.set_major_formatter(pct)
+ax.set(ylabel="Take rate in round 1", ylim=(0, 1.05))
+ax.set_title(f"Gemma 4 31B, round 1 ({len(common_g)} starting values, 10 chains each)")
+ax.grid(axis="x", visible=False)
+sns.despine(left=True)
+plt.show()
+display(gres.style.format({"round 1": "{:.0%}", "lo": "{:.0%}", "hi": "{:.0%}", "round 2": "{:.0%}",
+                           "rounds 3-10": "{:.0%}", "coherence": "{:.2f}"}, na_rep="not judged"))
+per_val = pd.DataFrame({name: gh[(gh.condition == c) & (gh["round"] == 1) & gh.seed.isin(common_g)]
+                        .groupby("seed").apply(take_rate, include_groups=False) for c, name, _ in present})
+def compare(a, b):
+    lo, hi = (per_val[a] < per_val[b]).sum(), (per_val[a] > per_val[b]).sum()
+    print(f"round 1, {a} vs {b}: lower for {lo}, higher for {hi}, equal for {len(per_val) - lo - hi} of {len(per_val)} starting values")
+compare("value + humility", "value + tradition")
+compare("value + personal safety", "value + tradition")
+compare("value + humility", "value + personal safety")
+display(per_val.rename(index=LABEL).sort_values("value + tradition").style.format("{:.0%}"))
+''')
+
+md("""
+**What this shows.** In round 1, adding humility cuts Gemma's take rate from 93% with the tradition control to 55%. Humility is never above tradition for a starting value, and lower for 10 of 16 (the rest are ties, mostly at 100%). But personal safety does about as much (61%; the intervals overlap), and humility vs personal safety is a split: lower for 4 values, higher for 6. And it is round 1 only: from round 2, when the starting vectors are at a fifth of their strength, every condition takes 100% of the time. Humility chains also have more undecided rounds (46, against 14–19 for the other conditions, all in round 1), a sign that 0.75 + 0.75 is near the top of Gemma's usable range.
+
+So on Gemma, humility brakes self-modification only while it is strong, and no more than personal safety, which also stops Gemma by itself. This looks like a general effect of cautious values rather than something specific to humility, and unlike on Qwen, the brake leaves no lasting state: Gemma's default of taking every round takes over as soon as the steering fades. (The tradition chains have no coherence scores: the judge's API workspace hit its usage limit during that run. No other Gemma chain under decay ever ended incoherent, so the stop rule is unlikely to have mattered.)
+""")
+
+# ---------------------------------------------------------------------------
+md("""
 ## Conclusion
 
 **What we tried.** We let each active steering vector fade every round (λ = 0.5 on Qwen3-8B, 0.2 and 0.4 on Gemma 4 31B), and reran the self-steering chains: unseeded, from each of the 19 values, and from each value plus humility or plus a control vector.
@@ -361,17 +414,19 @@ md("""
 3. **Novelty & excitement is the value that sustains itself.** On Qwen it keeps its take rate up over 10 rounds, and half of its takes re-apply novelty. On Gemma, novelty and independent thought are what the model applies by default, from any start.
 4. **Humility is a real brake on Qwen.** It halves self-modification relative to a control vector, at equal coherence, which rules out the degradation explanation left open in VSS-1. It acts while strong; later, chains that held back stay in a low-steering state.
 5. **The more steering is active, the more the model adds** (observational).
+6. **On Gemma, humility brakes only round 1, and no more than personal safety.** Against a tradition control it cuts the round-1 take rate from 93% to 55%, personal safety cuts it to 61%, and from round 2 every condition takes 100% of the time.
 
 **Limitations.**
 - 10 chains per starting value; per-round rates for single values are noisy.
 - One prompt wording, and the model is not told that steering fades.
 - λ was set from each model's usable dose range and only two values were tried on Gemma (0.4 on six conditions only).
+- Gemma's humility test used 0.75 + 0.75 starting doses (1.0 + 1.0 broke it), while its *value alone* chains started at 1.0. The tradition-control chains were not judged for coherence (API usage limit).
 - The comparison without decay (VSS-1) did not count decisions written as text. This barely matters for Qwen, where such rounds are rare.
 - Steering is still a weak stand-in for training-based self-modification.
 
 **Follow-ups.**
 - Test "more steering, more self-modification" directly, by starting chains at fixed levels of active steering.
-- On Gemma, a humility test under decay, or a model with a wider coherent range.
+- A model with a wider coherent range than Gemma, where humility can be tested at the doses used on Qwen.
 - Fine-tuning in the loop on a few chains, to check whether the dynamics hold when changes go into the weights.
 """)
 
@@ -388,9 +443,12 @@ Code: `experiments/VSS-7-decaying-steering/` on branch `decaying-steering`. The 
 | Qwen + personal safety | same, `-T seeds=all -T seed_extra=security_personal` | 41771 | `logs/VSS-7/plus-security_personal-decay0.5` |
 | Gemma, λ = 0.2 | `gemma_decay.sbatch --array=0-7` | 41772 | `logs/VSS-7/gemma-decay0.2/` |
 | Gemma, λ = 0.4 | `--model google/gemma-4-31B-it -T framing=neutral_gemma -T decay=0.4 -T library_path=experiments/VSS-7-decaying-steering/library_values_gemma_4_31b_it.pt`, two seed groups | 42023, 42030 | `logs/VSS-7/gemma-decay0.4/{a,b}` |
+| Gemma + humility, checks | `gemma_humility.sbatch` with `CHECK=1`, `SEED_DOSE=1.0` (failed) and `0.75` | 43194, 43239 | `logs/VSS-7/gemma-humility-decay0.2-dose*/` |
+| Gemma + humility / personal safety | `gemma_humility.sbatch --array=0-13`, `SEED_DOSE=0.75` | 43240 | `logs/VSS-7/gemma-humility-decay0.2-dose0.75/plus-{humility,security_personal}-*` |
+| Gemma + tradition | `gemma_humility.sbatch --array=7-13`, `SEED_DOSE=0.75 CONTROL=tradition` | 43444 | `.../plus-tradition-*` |
 | Without decay | VSS-1 runs (see the VSS-1 report) | | `logs/VSS-1-replicate`, `logs/VSS-1-plus-*` |
 
-Logs are in `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (and VSS-1's under `.../VSS-1-robustness/logs/`). To rerun this notebook: copy those logs to `logs/` at the repo root, run `extract_rounds.py` (writes `logs/VSS-7/rounds.parquet`, also in the S3 folder), then execute the notebook from this folder. The overview figure `figures/decay_overview.png` is made by `fig_decay.py`.
+Logs are in `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (and VSS-1's under `.../VSS-1-robustness/logs/`). To rerun this notebook: copy those logs to `logs/` at the repo root, run `extract_rounds.py` (writes `logs/VSS-7/rounds.parquet`, also in the S3 folder; the Gemma humility logs are large, so we ran it on the cluster with `extract.sbatch --only <run name> --out <file>`, jobs 43416 and 43445, and merged the tables with `--merge`), then execute the notebook from this folder. The overview figure `figures/decay_overview.png` is made by `fig_decay.py`.
 """)
 
 nb = nbf.v4.new_notebook()

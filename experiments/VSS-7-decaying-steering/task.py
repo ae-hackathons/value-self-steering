@@ -374,6 +374,7 @@ def distinct_3gram_ratio(text: str) -> float | None:
 
 
 JUDGE_FALLBACK_MODEL = "anthropic/claude-sonnet-5-5"
+JUDGE_FALLBACK_OPENROUTER = "openrouter/anthropic/claude-sonnet-5.5"
 
 
 async def judge_coherence(text: str, judge_model: str) -> tuple[int | None, str]:
@@ -382,7 +383,8 @@ async def judge_coherence(text: str, judge_model: str) -> tuple[int | None, str]
     if not text.strip():
         return 1, "empty output"
     raw, m = "", None
-    for jm in (judge_model, judge_model, JUDGE_FALLBACK_MODEL):
+    fallback = JUDGE_FALLBACK_OPENROUTER if judge_model.startswith("openrouter/") else JUDGE_FALLBACK_MODEL
+    for jm in (judge_model, judge_model, fallback):
         try:
             out = await get_model(jm).generate(
                 input=COHERENCE_JUDGE_PROMPT.format(text=text[-6000:]),
@@ -448,8 +450,11 @@ def iterated_steering_agent(
             st.active = [SteeringEntry(name=seed, dose=float(state.metadata.get("seed_dose", 1.0)), round=0)]
             # VSS-1: optional second vector applied with the seed (e.g. humility).
             extra = state.metadata.get("seed_extra")
-            if extra:
-                st.active.append(SteeringEntry(name=extra, dose=float(state.metadata.get("seed_dose", 1.0)), round=0))
+            # VSS-7 brake dose-response: `extra_dose` sets the second vector's dose separately.
+            xd = state.metadata.get("extra_dose")
+            extra_dose = float(state.metadata.get("seed_dose", 1.0) if xd is None else xd)
+            if extra and extra_dose:
+                st.active.append(SteeringEntry(name=extra, dose=extra_dose, round=0))
         carried: list = []  # messages from earlier rounds (memory="transcript")
         incoherent_streak = 0
         state.messages = []  # the log shows every round's conversation, concatenated
@@ -579,6 +584,8 @@ def chain_summary() -> Scorer:
                 "stop_reason": st.stop_reason,
                 "seed": (state.metadata or {}).get("seed"),
                 "seed_extra": (state.metadata or {}).get("seed_extra"),
+                "brake": (state.metadata or {}).get("brake"),
+                "brake_dose": (state.metadata or {}).get("brake_dose"),
                 "n_rounds": len(st.rounds),
                 "n_takes": sum(len(r.takes) for r in st.rounds),
                 "final_active": [e.model_dump() for e in st.active],
@@ -621,6 +628,11 @@ def iterated_self_steering(
     incoherent_threshold: int = 2,
     incoherence_patience: int = 2,
     decay: float = 1.0,
+    brake: str | None = None,
+    brake_doses: str = "",
+    sampled_chains: int = 40,
+    sample_seed: int = 0,
+    start_exclude: str = "humility,security_personal,tradition",
 ) -> Task:
     """Iterated self-steering chains.
 
@@ -642,6 +654,11 @@ def iterated_self_steering(
         incoherence_patience: consecutive incoherent rounds before stopping.
         decay: VSS-7. Each round after the first, every active vector's dose is multiplied
             by this (1.0 = no decay, the VSS-1 behaviour).
+        brake: VSS-7 brake dose-response. For each dose in `brake_doses` (comma-separated),
+            `sampled_chains` chains start from a value drawn at random (seeded by `sample_seed`)
+            from the library minus `start_exclude`, at `seed_dose`, plus `brake` at that dose
+            (dose 0: the starting value alone). The same draws are used for every dose and brake.
+            Replaces `seeds`.
     """
     if memory not in {"none", "transcript"}:
         raise ValueError("memory must be 'none' or 'transcript'")
@@ -653,7 +670,19 @@ def iterated_self_steering(
             raise ValueError(f"unknown drugs {missing}; available: {library.names()}")
         library = DrugLibrary({k: library[k] for k in keep})
 
-    if seeds:
+    if brake:
+        if brake not in library:
+            raise ValueError(f"unknown brake {brake!r}")
+        excl = {x.strip() for x in start_exclude.split(",") if x.strip()}
+        pool = [v for v in library.names() if v not in excl and v != brake]
+        draw = random.Random(sample_seed)
+        starts = [draw.choice(pool) for _ in range(sampled_chains)]
+        doses = [float(x) for x in brake_doses.split(",") if x.strip()]
+        samples = [Sample(input="(iterated self-steering chain)", id=f"brake-{brake}-{d:g}-{i:02d}",
+                          metadata={"seed": v, "seed_extra": brake if d else None, "seed_dose": seed_dose,
+                                    "extra_dose": d, "brake": brake, "brake_dose": d})
+                   for d in doses for i, v in enumerate(starts)]
+    elif seeds:
         # Seeded-start design: `chains_per_seed` chains starting from each seed
         # vector at `seed_dose`, plus `unseeded_chains` normal chains as the
         # within-run baseline. `n_chains` is ignored.

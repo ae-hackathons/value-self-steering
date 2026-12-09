@@ -79,3 +79,7 @@ valid outcome.
   novelty, independent thought; picks openness 44% / self-transcendence 28% / conservation 22% /
   self-enhancement 6% (chance 21/26/32/21). Start dependence is significant but small (mutual information
   vs chain-level permutation). Figure: `figures/basin_flow.png` (alluvial, start -> rounds 3, 6 -> end).
+- 2026-12-09: figure for the two-pager settled with Francisco: `figures/drift_flow_groups.png` (made by
+  `fig_drift_flow.py`; flow from starting value to end state after round 10, per Schwartz group, gradient ribbons,
+  "Back to unsteered" for faded chains, Avenir Next). Per-value variant `drift_flow.png`. Earlier attempts
+  (`basin_flow.png`, `drift_bars.png`) kept for reference. Reviewed twice by a fresh agent reading the image cold.

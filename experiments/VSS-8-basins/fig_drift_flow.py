@@ -27,6 +27,7 @@ GROUPS = [
 ]
 V = [v for _, vs, _ in GROUPS for v in vs]
 GROUP_OF = {v: g for g, vs, _ in GROUPS for v in vs}
+NONE_LABEL = "Back to unsteered"  # all steering has faded (total active dose under 0.1)
 GCOLOR = {g: c for g, _, c in GROUPS} | {"Nothing active": "#eeeeee"}  # very light: "faded out", not a destination
 STRIP_COLOR = {"Nothing active": "#d4d4d4"}
 LABEL = {
@@ -37,7 +38,7 @@ LABEL = {
     "conformity_rules": "Following rules", "conformity_interpersonal": "Not upsetting others",
     "humility": "Humility", "benevolence_dependability": "Dependability", "benevolence_caring": "Caring",
     "universalism_concern": "Justice & equality", "universalism_nature": "Protecting nature",
-    "universalism_tolerance": "Tolerance", "none": "Nothing active",
+    "universalism_tolerance": "Tolerance", "none": NONE_LABEL,
 }
 # end values below MIN_LABEL are merged per group into "other:<group>"
 ORDER = [x for g, vs, _ in GROUPS for x in vs + [f"other:{g}"]] + ["none"]
@@ -152,7 +153,7 @@ def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
     if by_group:
         for g, (top, bot, vs) in group_spans(rpos).items():
             share = sum(rpos[v][0] - rpos[v][1] for v in vs) / rscale
-            labels.append(((top + bot) / 2, g))
+            labels.append(((top + bot) / 2, NONE_LABEL if g == "Nothing active" else g))
     # spread labels so neighbours are at least MIN_SEP apart; a short leader line marks any that moved
     ys = [y for y, _ in labels]
     adj = list(ys)

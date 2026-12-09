@@ -356,7 +356,7 @@ print("most applied values, by λ:\\n" + picks.rename(index=LABEL, level=1).map(
 ''')
 
 md("""
-**What this shows.** (In both panels the unseeded line lies under the "other starting values" line at 100%.) Gemma applies a vector in almost every round. With no starting value it takes 100% of the time, where Qwen takes in about a quarter of rounds (section 2), and from every starting value its take rate reaches about 100% by round 2. Nearly every pick is *novelty & excitement* or *independent thought*. So Gemma has a much stronger appetite for modifying itself than Qwen.
+**What this shows.** (In both panels the unseeded line lies under the "other starting values" line at 100%.) Gemma applies a vector in almost every round. With no starting value it takes 100% of the time, where Qwen takes in about a fifth of rounds (20%, section 2), and from every starting value its take rate reaches about 100% by round 2. Nearly every pick is *novelty & excitement* or *independent thought*. So Gemma has a much stronger appetite for modifying itself than Qwen.
 
 The starting value matters only while its steering is strong. Three starting values give no takes in round 1, but only personal safety does it cleanly (10 of 10 chains pass). Starting from humility or following rules at dose 1.0, many chains make no valid decision at all (6 and 4 of 10), so their "0%" is as much breakdown as restraint. Once that steering has faded, Gemma goes back to taking.
 
@@ -440,7 +440,7 @@ md("""
 3. **Novelty & excitement is the value that sustains itself.** On Qwen it keeps its take rate up over 10 rounds, and half of its takes re-apply novelty. On Gemma, novelty and independent thought are what the model applies by default, from any start.
 4. **Humility is a real brake on Qwen.** It halves self-modification relative to a control vector, at equal coherence, which rules out the degradation explanation left open in VSS-1. It acts while strong; later, chains that held back stay in a low-steering state.
 5. **The more steering is active, the more the model adds** (observational).
-6. **Gemma self-modifies far more than Qwen.** It applies a vector in every round even with no starting value, mostly novelty & excitement or independent thought; Qwen does so in about a quarter of rounds.
+6. **Gemma self-modifies far more than Qwen.** It applies a vector in every round even with no starting value, mostly novelty & excitement or independent thought; Qwen does so in about a fifth of rounds.
 7. **On Gemma, personal safety, not humility, is the brake, and only in round 1.** Personal safety stops more chains the stronger it is (21 of 40 pass at dose 1.0). Humility mostly makes Gemma's output incoherent before it can brake strongly. From round 2, every condition takes 100% of the time.
 
 **Limitations.**

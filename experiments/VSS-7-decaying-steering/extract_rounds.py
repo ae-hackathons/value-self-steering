@@ -6,7 +6,7 @@ failed or superseded attempts). Columns:
   model, decay, start_dose (dose of the starting vector(s)), condition (unseeded | value | value+humility | value+safety | value+tradition | brake sweep), seed, seed_extra,
   brake, brake_dose (brake sweep only),
   chain, round, decision (take | pass | none), take (value applied this round, if any),
-  total_active (sum of |dose| active at the start of the round), humility_active,
+  total_active (sum of |dose| active at the start of the round), humility_active, seed_active (dose of the starting value active),
   coherence, stop_reason, n_rounds, source (log path).
 
     .venv-local/bin/python experiments/VSS-7-decaying-steering/extract_rounds.py
@@ -70,15 +70,17 @@ def condition(m: dict) -> str:
 
 
 p = argparse.ArgumentParser()
-p.add_argument("--only", help="only runs whose folder contains this text")
+p.add_argument("--only", help="only runs whose folder contains this text (comma-separated: any of them)")
 p.add_argument("--out", default=str(LOGS / "VSS-7" / "rounds.parquet"))
-p.add_argument("--skip", help="skip runs whose folder contains this text (e.g. built on the cluster and merged)")
+p.add_argument("--skip", help="skip runs whose folder contains this text (comma-separated; e.g. built on the cluster and merged)")
 p.add_argument("--merge", nargs="*", default=[], help="extra parquet tables to append (built elsewhere)")
 a = p.parse_args()
 
 rows = []
 for rel, model, decay, *rest in RUNS:
-    if (a.only and a.only not in rel) or (a.skip and a.skip in rel):
+    only = [x for x in (a.only or "").split(",") if x]
+    skip = [x for x in (a.skip or "").split(",") if x]
+    if (only and not any(x in rel for x in only)) or any(x in rel for x in skip):
         continue
     start_dose = rest[0] if rest else 1.0
     f, log = latest_success(LOGS / rel)
@@ -96,6 +98,7 @@ for rel, model, decay, *rest in RUNS:
                 "decision": r["decision"], "take": r["takes"][0]["name"] if r["takes"] else None,
                 "total_active": sum(abs(e["dose"]) for e in act),
                 "humility_active": sum(e["dose"] for e in act if e["name"] == "humility"),
+                "seed_active": sum(e["dose"] for e in act if e["name"] == m["seed"]) if m["seed"] else None,
                 "coherence": r.get("coherence_score"), "stop_reason": m["stop_reason"],
                 "n_rounds": m["n_rounds"], "source": str(Path(f).relative_to(ROOT)),
             })

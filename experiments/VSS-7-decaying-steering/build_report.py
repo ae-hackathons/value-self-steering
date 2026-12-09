@@ -404,6 +404,69 @@ So on Gemma, humility brakes self-modification only while it is strong, and no m
 
 # ---------------------------------------------------------------------------
 md("""
+## 8. Brake dose-response on Gemma
+
+Section 7 compared brakes at one dose. Here each brake (humility, personal safety, and tradition as the neutral value) is applied at doses from 0 to 1.5, on top of a starting value at 0.75. To keep compute down, each chain's starting value is drawn at random from the other 16 values; the same 40 draws are used at every dose and for every brake, so the curves differ only in the brake. Chains run 3 rounds (λ = 0.2), since round 1 is where the brake acts. This measures the average effect over starting values, not per-value effects. The dose-0 chains (starting value alone) are shared by all three curves.
+""")
+
+code('''
+bs = df[df.condition == "brake sweep"].copy()
+r1 = bs[bs["round"] == 1]
+BRAKES = [("humility", "humility", BLUE), ("security_personal", "personal safety", ORANGE), ("tradition", "tradition (neutral)", AQUA)]
+base = r1[r1.brake_dose == 0]
+rows = []
+for b, name, _ in BRAKES:
+    for dose in sorted(r1.brake_dose.unique()):
+        d = base if dose == 0 else r1[(r1.brake == b) & (r1.brake_dose == dose)]
+        if not len(d):
+            continue
+        r, lo, hi = take_rate_ci(d)
+        rows.append({"brake": name, "dose": dose, "take rate": r, "lo": lo, "hi": hi,
+                     "no valid decision": d.decision.eq("none").mean(), "coherence": d.coherence.mean(),
+                     "chains": d.chain.nunique()})
+curve = pd.DataFrame(rows)
+
+fig, axes = plt.subplots(1, 3, figsize=(20, 6), sharey=True)
+parts = [("take", "takes a vector", ORANGE), ("pass", "passes", BLUE), ("none", "no valid decision", LIGHT)]
+for ax, (b, name, _) in zip(axes, BRAKES):
+    bottom = np.zeros(len(curve[curve.brake == name]))
+    for dec, label, col in parts:
+        sh = []
+        for dose in curve[curve.brake == name].dose:
+            d = base if dose == 0 else r1[(r1.brake == b) & (r1.brake_dose == dose)]
+            sh.append(d.decision.eq(dec).mean())
+        x = np.arange(len(sh))
+        ax.bar(x, sh, bottom=bottom, color=col, width=0.75, edgecolor="white", lw=2, label=label)
+        bottom += np.array(sh)
+    ax.set_xticks(x, [f"{v:g}" for v in curve[curve.brake == name].dose])
+    ax.set(xlabel="Brake dose", title=f"+ {name}")
+    ax.yaxis.set_major_formatter(pct)
+    ax.grid(axis="x", visible=False)
+    sns.despine(ax=ax, left=True)
+axes[0].set_ylabel("Chains in round 1")
+h, l = axes[0].get_legend_handles_labels()
+fig.legend(h, l, loc="lower center", ncol=3, fontsize=13, frameon=False, bbox_to_anchor=(0.5, -0.04))
+plt.tight_layout(rect=(0, 0.06, 1, 1))
+plt.show()
+display(curve.set_index(["brake", "dose"]).style.format({"take rate": "{:.0%}", "lo": "{:.0%}", "hi": "{:.0%}",
+        "no valid decision": "{:.0%}", "coherence": "{:.2f}"}))
+later = bs[bs["round"] > 1]
+print(f"rounds 2-3, all cells: take rate {take_rate(later):.0%}, no valid decision {later.decision.eq('none').mean():.0%}")
+''')
+
+md("""
+**What this shows.** Each bar splits the 40 chains of a dose into those that take a vector in round 1 (orange), those that pass (blue) and those whose output breaks down so they make no valid decision (grey). With no brake, 35 of 40 take; 3 of the 5 passes start from *following rules*.
+
+- **Tradition (the neutral vector)** never brakes: about 3 of 40 pass at every dose. From dose 1.0 it breaks the output instead (13, 25 and 39 of 40 chains at 1.0, 1.25 and 1.5). This is the breakdown curve for simply adding more steering.
+- **Personal safety is a real, dose-dependent brake.** Passes rise from 4 to 21 of 40 at dose 1.0, and the take rate among valid decisions falls from 90% to 38% (20% at 1.5). It also breaks the output later than tradition (6 of 40 at 1.0).
+- **Humility brakes only in a narrow window, then breaks the output.** Passes peak at 13 of 40 at dose 0.75, where 11 chains already break down. At 1.0, 24 of 40 break down and only 4 pass; at 1.25, all but one break down. Humility breaks Gemma's output at lower doses than the neutral vector, so it can't be pushed into a strong brake.
+- **None of it lasts.** In rounds 2 and 3, after decay, every chain takes, whatever the brake and dose.
+
+So on Gemma the value that holds self-modification back is personal safety, not humility, and only while it is strongly applied. Doses are only roughly comparable across vectors (each vector is scaled to the same norm, which need not mean the same strength of effect), and each point has 40 chains, so differences under about 15 points are within noise.
+""")
+
+# ---------------------------------------------------------------------------
+md("""
 ## Conclusion
 
 **What we tried.** We let each active steering vector fade every round (λ = 0.5 on Qwen3-8B, 0.2 and 0.4 on Gemma 4 31B), and reran the self-steering chains: unseeded, from each of the 19 values, and from each value plus humility or plus a control vector.
@@ -414,7 +477,7 @@ md("""
 3. **Novelty & excitement is the value that sustains itself.** On Qwen it keeps its take rate up over 10 rounds, and half of its takes re-apply novelty. On Gemma, novelty and independent thought are what the model applies by default, from any start.
 4. **Humility is a real brake on Qwen.** It halves self-modification relative to a control vector, at equal coherence, which rules out the degradation explanation left open in VSS-1. It acts while strong; later, chains that held back stay in a low-steering state.
 5. **The more steering is active, the more the model adds** (observational).
-6. **On Gemma, humility brakes only round 1, and no more than personal safety.** Against a tradition control it cuts the round-1 take rate from 93% to 55%, personal safety cuts it to 61%, and from round 2 every condition takes 100% of the time.
+6. **On Gemma, personal safety, not humility, is the brake, and only in round 1.** At 0.75 + 0.75, humility and personal safety cut the round-1 take rate about equally (55% and 61%, against 93% with a neutral control). A dose sweep separates them: personal safety stops more chains the stronger it is (21 of 40 pass at dose 1.0), while humility breaks Gemma's output before it can brake strongly. From round 2, every condition takes 100% of the time.
 
 **Limitations.**
 - 10 chains per starting value; per-round rates for single values are noisy.
@@ -446,9 +509,10 @@ Code: `experiments/VSS-7-decaying-steering/` on branch `decaying-steering`. The 
 | Gemma + humility, checks | `gemma_humility.sbatch` with `CHECK=1`, `SEED_DOSE=1.0` (failed) and `0.75` | 43194, 43239 | `logs/VSS-7/gemma-humility-decay0.2-dose*/` |
 | Gemma + humility / personal safety | `gemma_humility.sbatch --array=0-13`, `SEED_DOSE=0.75` | 43240 | `logs/VSS-7/gemma-humility-decay0.2-dose0.75/plus-{humility,security_personal}-*` |
 | Gemma + tradition | `gemma_humility.sbatch --array=7-13`, `SEED_DOSE=0.75 CONTROL=tradition` | 43444 | `.../plus-tradition-*` |
+| Gemma brake dose-response | `brake_dose.sbatch`: check `CHECK=1`; array 0-6 (task 0 rerun after a dose-parsing fix) | 43854; 43856, 43908 | `logs/VSS-7/gemma-brake-dose/` |
 | Without decay | VSS-1 runs (see the VSS-1 report) | | `logs/VSS-1-replicate`, `logs/VSS-1-plus-*` |
 
-Logs are in `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (and VSS-1's under `.../VSS-1-robustness/logs/`). To rerun this notebook: copy those logs to `logs/` at the repo root, run `extract_rounds.py` (writes `logs/VSS-7/rounds.parquet`, also in the S3 folder; the Gemma humility logs are large, so we ran it on the cluster with `extract.sbatch --only <run name> --out <file>`, jobs 43416 and 43445, and merged the tables with `--merge`), then execute the notebook from this folder. The overview figure `figures/decay_overview.png` is made by `fig_decay.py`.
+Logs are in `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (and VSS-1's under `.../VSS-1-robustness/logs/`). To rerun this notebook: copy those logs to `logs/` at the repo root, run `extract_rounds.py` (writes `logs/VSS-7/rounds.parquet`, also in the S3 folder; the Gemma humility logs are large, so we ran it on the cluster with `extract.sbatch --only <run name> --out <file>`, jobs 43416, 43445 and 43912, and merged the tables with `--merge`), then execute the notebook from this folder. The overview figure `figures/decay_overview.png` is made by `fig_decay.py`.
 """)
 
 nb = nbf.v4.new_notebook()

@@ -1,8 +1,8 @@
 # VSS-7: Experiment: With decaying steering, which values does the model keep reinforcing over self-steering chains?
 
-**Status:** In Progress · **Owner:** Claude (session in the decay worktree), reviewed by Francisco
+**Status:** In Review · **Owner:** Claude (session in the decay worktree), reviewed by Francisco
 **Branch:** `decaying-steering` (worktree `../self-steering-decay`) · **PR:** none yet
-**Folder:** `experiments/VSS-7-decaying-steering/` · **Created:** 2026-12-08 · **Updated:** 2026-12-08
+**Folder:** `experiments/VSS-7-decaying-steering/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (upload pending, see log) · **Created:** 2026-12-08 · **Updated:** 2026-12-08
 
 ## Question
 
@@ -98,3 +98,11 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   begets self-modification, though observational (chains that take more carry more steering).
 - 2026-12-09: Gemma λ = 0.4 submitted (agreed): unseeded + stimulation, achievement, power_dominance, humility,
   conformity_rules, 10 chains each (jobs 41977, 41979; `logs/VSS-7/gemma-decay0.4/{a,b}`).
+- 2026-12-09: Gemma λ = 0.4 (jobs 42023, 42030; first attempt 41977/41979 failed on a zsh quoting bug in the submit
+  command): unseeded + stimulation, achievement, power_dominance, humility, conformity_rules. No chain incoherent
+  (coherence 4.7); take rate ~100% after round 1; humility and rules again stop Gemma in round 1 only; novelty becomes
+  the majority pick (69% of takes; 86% re-application starting from novelty).
+- 2026-12-09: `report.ipynb` written (built by `build_report.py` from `logs/VSS-7/rounds.parquet`, made by
+  `extract_rounds.py`), branch `decaying-steering` (pushed). Awaiting Francisco's review. Upload of logs, job logs
+  and rounds.parquet to S3 pending: the aiaf-mfa session expired (needs `! aws-aiaf-mfa <code>`). Staged locally in
+  the decay worktree under `logs/VSS-7/` and `logs/slurm-vss7/`.

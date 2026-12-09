@@ -26,7 +26,8 @@ GROUPS = [
 ]
 V = [v for _, vs, _ in GROUPS for v in vs]
 GROUP_OF = {v: g for g, vs, _ in GROUPS for v in vs}
-GCOLOR = {g: c for g, _, c in GROUPS} | {"Nothing active": "#c8c8c8"}
+GCOLOR = {g: c for g, _, c in GROUPS} | {"Nothing active": "#eeeeee"}  # very light: "faded out", not a destination
+STRIP_COLOR = {"Nothing active": "#d4d4d4"}
 LABEL = {
     "self_direction_thought": "Independent thought", "self_direction_action": "Independent action",
     "stimulation": "Novelty & excitement", "hedonism": "Pleasure", "achievement": "Achievement",
@@ -37,15 +38,19 @@ LABEL = {
     "universalism_concern": "Justice & equality", "universalism_nature": "Protecting nature",
     "universalism_tolerance": "Tolerance", "none": "Nothing active",
 }
-ORDER = V + ["none"]
+# end values below MIN_LABEL are merged per group into "other:<group>"
+ORDER = [x for g, vs, _ in GROUPS for x in vs + [f"other:{g}"]] + ["none"]
 INK = "#191919"
 PANELS = [("Qwen3-8B", 0.5), ("Gemma 4 31B", 0.2)]
-GAP_IN, GAP_OUT = 0.0035, 0.03   # gaps between values within a group, and between groups
+GAP_IN, GAP_OUT = 0.0012, 0.03   # gaps between values within a group, and between groups
 STRIP = 0.018                    # width of the value strips at each end
-MIN_LABEL = 0.025                # end values below this share are drawn but not labelled
+MIN_SEP = 0.036                  # minimum vertical distance between end labels
+MIN_LABEL = 0.025                # end values below this share are merged per group (and still labelled)
 
 
 def group(v: str) -> str:
+    if v.startswith("other:"):
+        return v[6:]
     return "Nothing active" if v == "none" else GROUP_OF[v]
 
 
@@ -87,7 +92,13 @@ def draw(ax, d: pd.DataFrame, title: str):
     e = d[d.after_last].set_index("chain")
     x = e[V].to_numpy(dtype=float)
     end = pd.Series(np.where(x.sum(1) < 0.1, "none", np.array(V)[x.argmax(1)]), index=e.index)
+    share = end.value_counts(normalize=True)
+    small = [v for v in share.index if v != "none" and share[v] < MIN_LABEL]
+    end = end.where(~end.isin(small), end.map(lambda v: f"other:{GROUP_OF.get(v, '')}"))
     t = pd.DataFrame({"start": start, "end": end}).dropna()
+    named = {group(v) for v in t.end.unique() if not v.startswith("other:")}
+    endlabel = {v: (f"Other {group(v).lower()}" if group(v) in named else group(v)) if v.startswith("other:")
+                else LABEL[v] for v in t.end.unique()}
     t["sg"] = t.start.map(GROUP_OF)
     n = len(t)
     lpos, lscale = layout(t.start.value_counts(), n)
@@ -117,13 +128,25 @@ def draw(ax, d: pd.DataFrame, title: str):
     for v, (top, bot) in lpos.items():
         ax.add_patch(Rectangle((X0, bot), STRIP, top - bot, facecolor=GCOLOR[group(v)], edgecolor="none", zorder=3))
         ax.text(X0 - 0.015, (top + bot) / 2, LABEL[v], ha="right", va="center", fontsize=10, color=INK)
+    labels = []
     for v, (top, bot) in rpos.items():
-        ax.add_patch(Rectangle((X1 - STRIP, bot), STRIP, top - bot, facecolor=GCOLOR[group(v)], edgecolor="none",
-                               zorder=3))
-        share = (top - bot) / rscale
-        if share >= MIN_LABEL:
-            ax.text(X1 + 0.015, (top + bot) / 2, f"{LABEL[v]}  {share:.0%}", ha="left", va="center",
-                    fontsize=13, color=INK)
+        ax.add_patch(Rectangle((X1 - STRIP, bot), STRIP, top - bot,
+                               facecolor=STRIP_COLOR.get(group(v), GCOLOR[group(v)]), edgecolor="none", zorder=3))
+        labels.append(((top + bot) / 2, f"{endlabel[v]}  {(top - bot) / rscale:.0%}"))
+    # spread labels so neighbours are at least MIN_SEP apart; a short leader line marks any that moved
+    ys = [y for y, _ in labels]
+    adj = list(ys)
+    for i in range(1, len(adj)):
+        adj[i] = min(adj[i], adj[i - 1] - MIN_SEP)
+    if adj and adj[-1] < 0:
+        shift = -adj[-1]
+        adj = [y + shift for y in adj]
+        for i in range(len(adj) - 2, -1, -1):
+            adj[i] = max(adj[i], adj[i + 1] + MIN_SEP) if adj[i] - adj[i + 1] < MIN_SEP else adj[i]
+    for (y, text), ya in zip(labels, adj):
+        ax.text(X1 + 0.03, ya, text, ha="left", va="center", fontsize=12.5, color=INK)
+        if abs(ya - y) > 0.002:
+            ax.plot([X1 + 0.004, X1 + 0.026], [y, ya], color="#999999", lw=0.8, clip_on=False)
     ax.set_title(title, loc="center", fontsize=18, fontweight="bold", color=INK, pad=14)
     ax.set_xlim(X0, X1)
     ax.set_ylim(-0.005, 1.005)

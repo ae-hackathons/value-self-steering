@@ -90,3 +90,11 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   The starting value only matters in round 1 (humility, conformity_rules, security_personal: 0% take in round 1).
   λ = 0.2 removes the seed by round 3, so this shows Gemma's default (always self-modify, toward curiosity), not
   persistence. Possible next step: λ = 0.4 on a few values (steady state ~1.7, near Gemma's coherence cliff).
+- 2026-12-09: why the humility brake outlasts humility (Qwen, existing logs): humility's dose is 0.10 by round 5;
+  re-application is modest (16% of takes vs 11-12% elsewhere). Humility chains carry less total steering by then
+  (0.23 at round 5 vs 0.49 control) because they took less early, and at equal total steering their rounds 5-10 take
+  rate matches the others (<0.25: 9/12/12%; 0.25-1: 32/35/31%). So humility acts while strong; the later effect is
+  path dependence. Across all conditions take rate rises with active steering (~12% -> ~65%): self-modification
+  begets self-modification, though observational (chains that take more carry more steering).
+- 2026-12-09: Gemma λ = 0.4 submitted (agreed): unseeded + stimulation, achievement, power_dominance, humility,
+  conformity_rules, 10 chains each (jobs 41977, 41979; `logs/VSS-7/gemma-decay0.4/{a,b}`).

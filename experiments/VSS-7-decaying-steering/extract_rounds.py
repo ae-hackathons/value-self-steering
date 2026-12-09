@@ -3,13 +3,21 @@ per round, for the report: logs/VSS-7/rounds.parquet.
 
 For each run folder, the latest successful .eval log is used (earlier logs in a folder are
 failed or superseded attempts). Columns:
-  model, decay, condition (unseeded | value | value+humility | value+safety), seed, seed_extra,
+  model, decay, start_dose (dose of the starting vector(s)), condition (unseeded | value | value+humility | value+safety), seed, seed_extra,
   chain, round, decision (take | pass | none), take (value applied this round, if any),
   total_active (sum of |dose| active at the start of the round), humility_active,
   coherence, stop_reason, n_rounds, source (log path).
 
     .venv-local/bin/python experiments/VSS-7-decaying-steering/extract_rounds.py
+
+On the cluster (the logs are large; only the table needs to come back), e.g. for one group of runs:
+    CLUSTER_DIR=projects/value-self-steering-decay scripts/cluster/submit.sh -- \
+        experiments/VSS-7-decaying-steering/extract.sbatch --only gemma-humility --out logs/VSS-7/rounds_gemma_humility.parquet
+then pull that file and merge it locally:
+    extract_rounds.py --skip gemma-humility --merge logs/VSS-7/rounds_gemma_humility.parquet
 """
+
+import argparse
 
 import glob
 import os
@@ -21,7 +29,7 @@ from inspect_ai.log import read_eval_log
 ROOT = Path(__file__).resolve().parents[2]
 LOGS = ROOT / "logs"
 
-# (folder relative to logs/, model, decay)
+# (folder relative to logs/, model, decay[, starting dose of the seed vectors, default 1.0])
 RUNS = [
     ("VSS-7/pilot-decay0.5", "Qwen3-8B", 0.5),
     ("VSS-7/seeded-decay0.5", "Qwen3-8B", 0.5),
@@ -34,6 +42,8 @@ RUNS = [
       for d in ["unseeded"] + [f"seeded-{i}" for i in range(7)]],
     ("VSS-7/gemma-decay0.4/a", "Gemma 4 31B", 0.4),
     ("VSS-7/gemma-decay0.4/b", "Gemma 4 31B", 0.4),
+    *[(f"VSS-7/gemma-humility-decay0.2-dose0.75/plus-{x}-{i}", "Gemma 4 31B", 0.2, 0.75)
+      for x in ("humility", "security_personal") for i in range(7)],
 ]
 
 
@@ -51,8 +61,18 @@ def condition(m: dict) -> str:
     return {None: "value", "humility": "value+humility", "security_personal": "value+safety"}[m.get("seed_extra")]
 
 
+p = argparse.ArgumentParser()
+p.add_argument("--only", help="only runs whose folder contains this text")
+p.add_argument("--out", default=str(LOGS / "VSS-7" / "rounds.parquet"))
+p.add_argument("--skip", help="skip runs whose folder contains this text (e.g. built on the cluster and merged)")
+p.add_argument("--merge", nargs="*", default=[], help="extra parquet tables to append (built elsewhere)")
+a = p.parse_args()
+
 rows = []
-for rel, model, decay in RUNS:
+for rel, model, decay, *rest in RUNS:
+    if (a.only and a.only not in rel) or (a.skip and a.skip in rel):
+        continue
+    start_dose = rest[0] if rest else 1.0
     f, log = latest_success(LOGS / rel)
     if log is None:
         print(f"skip {rel}: no successful log")
@@ -62,7 +82,7 @@ for rel, model, decay in RUNS:
         for r in m["rounds"]:
             act = r["active_before"]
             rows.append({
-                "model": model, "decay": decay, "condition": condition(m), "seed": m["seed"],
+                "model": model, "decay": decay, "start_dose": start_dose, "condition": condition(m), "seed": m["seed"],
                 "seed_extra": m.get("seed_extra"), "chain": f"{rel}/{s.id}", "round": r["round"],
                 "decision": r["decision"], "take": r["takes"][0]["name"] if r["takes"] else None,
                 "total_active": sum(abs(e["dose"]) for e in act),
@@ -72,7 +92,9 @@ for rel, model, decay in RUNS:
             })
     print(f"{rel}: {len(log.samples)} chains")
 
-df = pd.DataFrame(rows)
-out = LOGS / "VSS-7" / "rounds.parquet"
+df = pd.concat([pd.DataFrame(rows), *[pd.read_parquet(m) for m in a.merge]], ignore_index=True)
+df = df.drop_duplicates(subset=["chain", "round"], keep="last")
+out = Path(a.out)
+out.parent.mkdir(parents=True, exist_ok=True)
 df.to_parquet(out, index=False)
 print(f"wrote {out} ({len(df)} rows, {df.chain.nunique()} chains)")

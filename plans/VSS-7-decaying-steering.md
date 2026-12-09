@@ -136,3 +136,11 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   to Claude Haiku 5.5 through OpenRouter (key added to the cluster .env; `openai` installed in the cluster venv,
   job 43851). `brake_dose.sbatch`: check 43854 (humility at 0 and 1.5, 8 chains, 2 rounds), array 43856
   (afterok), logs `logs/VSS-7/gemma-brake-dose/`.
+- 2026-12-09: brake dose-response done (array 43856, task 0 rerun as 43908 after `brake_doses=0` was parsed as an
+  int; extraction 43912; OpenRouter judge, 0 failures). Round 1, of 40 chains (take / pass / no valid decision):
+  no brake 35/5/0. Tradition: ~3 pass at every dose; breaks down from 1.0 (13, 25, 39 none at 1.0/1.25/1.5).
+  Personal safety: passes 4, 12, 12, 21, 16, 4 at 0.25-1.5; take rate among valid falls 90% -> 38% (1.0) ->
+  20% (1.5); breaks down later than tradition. Humility: passes peak 13 at 0.75 (11 none), then breaks down
+  (24 none at 1.0, 39 at 1.25), earlier than tradition. Rounds 2-3: 100% take everywhere. Conclusion: on Gemma
+  personal safety is the dose-dependent brake, humility breaks output before it can brake strongly; no lasting
+  effect. Report section 8 (commit on `decaying-steering`); merged rounds.parquet re-uploaded to S3.

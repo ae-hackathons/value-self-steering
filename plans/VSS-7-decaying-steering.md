@@ -2,7 +2,7 @@
 
 **Status:** In Review · **Owner:** Claude (session in the decay worktree), reviewed by Francisco
 **Branch:** `decaying-steering` (worktree `../self-steering-decay`) · **PR:** none yet
-**Folder:** `experiments/VSS-7-decaying-steering/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (upload pending, see log) · **Created:** 2026-12-08 · **Updated:** 2026-12-08
+**Folder:** `experiments/VSS-7-decaying-steering/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (`logs/` incl. `rounds.parquet`, `slurm/`) · **Created:** 2026-12-08 · **Updated:** 2026-12-08
 
 ## Question
 
@@ -106,3 +106,4 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   `extract_rounds.py`), branch `decaying-steering` (pushed). Awaiting Francisco's review. Upload of logs, job logs
   and rounds.parquet to S3 pending: the aiaf-mfa session expired (needs `! aws-aiaf-mfa <code>`). Staged locally in
   the decay worktree under `logs/VSS-7/` and `logs/slurm-vss7/`.
+- 2026-12-09: logs, job logs and `rounds.parquet` uploaded to `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (30 files, 1.85 GB).

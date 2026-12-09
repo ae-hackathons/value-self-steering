@@ -6,6 +6,9 @@
 #   tasks 7-13   value + personal safety (personal safety itself skipped)
 #   CHECK=1 with --array=0: a 3-round check on three values + humility.
 #   SEED_DOSE (default 1.0): dose of both starting vectors.
+#   CONTROL (default security_personal): the control second vector for tasks 7-13. On Gemma,
+#   security_personal alone already stops self-modification in round 1, so tradition (which alone
+#   leaves Gemma at its unseeded rate) was added as a neutral control.
 #
 #   CLUSTER_DIR=projects/value-self-steering-decay scripts/cluster/submit.sh \
 #       --array=0-13 -- experiments/VSS-7-decaying-steering/gemma_humility.sbatch
@@ -46,8 +49,9 @@ if [[ -n "${CHECK:-}" ]]; then
 elif (( t <= 6 )); then
   name=plus-humility-$t; args=("${common[@]}" --max-rounds 10 -T "seeds=${groups[$t]}" -T chains_per_seed=10 -T seed_extra=humility)
 else
-  g=$((t - 7)); name=plus-security_personal-$g
-  args=("${common[@]}" --max-rounds 10 -T "seeds=${groups[$g]}" -T chains_per_seed=10 -T seed_extra=security_personal)
+  ctl=${CONTROL:-security_personal}
+  g=$((t - 7)); name=plus-$ctl-$g
+  args=("${common[@]}" --max-rounds 10 -T "seeds=${groups[$g]}" -T chains_per_seed=10 -T seed_extra=$ctl)
 fi
 
 echo "code: $(cat .sync-info 2>/dev/null || echo unknown)"

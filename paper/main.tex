@@ -24,8 +24,9 @@
 One major concern about recursive self-improvement (RSI) loops is that a model's values might drift. This could happen
 either because a model chooses to change its successors' values, or because our alignment methods are imperfect. This
 means that even if the model that kicks off the loop is aligned, there is no guarantee that its successors will be.
-Hence, we want to know which values self-reinforce in such loops, and which fade. In particular, we want to know
-whether there are alignment-relevant values that remain invariant through RSI.
+Hence, we want to know which values are invariant under self-modification: when a model's values are perturbed, does
+it return to its original preferences, drift somewhere new, or reinforce the perturbation? In particular, we want to
+know whether there are alignment-relevant values that remain invariant through RSI.
 
 RSI loops are currently out of reach, but activation steering is a cheap, easy stand-in for a process that changes a
 model's internals, so we turn to it to investigate this question.
@@ -34,7 +35,7 @@ model's internals, so we turn to it to investigate this question.
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.92\linewidth]{figures/fig1_loop.pdf}
+  \includegraphics[width=0.88\linewidth]{figures/fig1_loop.pdf}
   \caption{The self-steering loop. Every round, the model is asked whether it wants to change its values and either
   picks one or passes. Whatever value it picks is applied to its own activations and stays active in later rounds.}
   \label{fig:loop}
@@ -64,39 +65,43 @@ choosing it.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{figures/fig2_drift_flow.pdf}
+  \includegraphics[width=0.95\linewidth]{figures/fig2_drift_flow.pdf}
   \caption{Where values drift. In each panel, chains flow from the Schwartz group of their starting value (left side;
   10 chains per value) to the group of the strongest value still active after 10 rounds, or back to unsteered once all
-  steering has faded (right side). Ribbons fade from the colour of the starting group to that of the end state.}
+  steering has faded (right side). Ribbons fade from start to end colour.}
   \label{fig:drift}
 \end{figure}
 
 \noindent\textbf{What Figure~\ref{fig:drift} shows.} The figure follows each chain from its starting value to where it ends up.
 
 \begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Gemma likes openness to change.} Whatever value it starts from, that is always what it goes for:
+  \item \textbf{Gemma always ends up in the same place.} Whatever value it starts from, it ends on openness to change:
   \emph{novelty \& excitement} (61\% of chains) or \emph{independent thought} (39\%).
   \item \textbf{Qwen has a lot less appetite for changing itself than Gemma does.} About half of Qwen's chains (48\%) end
   back in an unsteered state, because it doesn't pick enough values to keep steering active, whereas Gemma always ends
   in a steered state. We argue that tracking a model's appetite for changing its values is important, because how
   keen a model is on changing its values is probably a big part of whether they stay invariant through RSI.
-  \item \textbf{Power-seeking does not beget power-seeking.} 21\% of chains start from a power-seeking value
+  \item \textbf{Power-seeking perturbations don't take hold.} 21\% of chains start from a power-seeking value
   (self-enhancement: power, wealth, achievement, public image), but these basically never remain: only 2\% of Qwen's
   chains and none of Gemma's end there. So the fear that power-seeking is self-reinforcing does not seem to hold, at
   least in this setup.
 \end{itemize}
 
-\noindent\textbf{Beyond the figure.} We also ran two variants of the setup, each changing one thing: chains with no
-starting value, so that the model starts from an unsteered state (with decay as before), and, for Qwen only, chains
-with starting values but without decay.
+\noindent\textbf{Beyond the figure.} We also ran two variants, each changing one thing: no starting value (the
+model starts unsteered) and, for Qwen only, no decay.
 \begin{itemize}[leftmargin=1.2em]
-  \item \textbf{No starting value.} Starting from an unsteered state, Gemma applies a value in every round, Qwen in
-  only 20\% of rounds. This confirms in a second condition that Qwen has less appetite for changing itself than Gemma.
-  \item \textbf{No decay.} The direction of the drift holds: 38\% of the values Qwen picks are openness values (44\%
-  with decay) and 14\% are self-enhancement values (6\% with decay).
+  \item \textbf{Gemma returns to its own preferences.} Starting unsteered, Gemma applies a value every round and only
+  ever picks novelty or independent thought: its end state in Figure~\ref{fig:drift} is its unsteered preference,
+  invariant to all 19 starting perturbations. Unsteered Qwen applies a value in only 20\% of rounds.
+  \item \textbf{Novelty reinforces itself.} Once novelty is the strongest active value, both models pick it again far
+  more often than from an unsteered state (Gemma 74\% vs.\ 20\% of first picks; Qwen 47\% vs.\ 19\%). This is why
+  Gemma, whose first pick is usually independent thought, mostly ends on novelty.
+  \item \textbf{No decay.} On Qwen the direction holds: 38\% of picks are openness values (44\% with decay) and 14\%
+  self-enhancement values (6\% with decay).
 \end{itemize}
 
 \section{Discussion}
+\ifdefined\anonymous\else\enlargethispage{2\baselineskip}\fi
 
 \begin{itemize}[leftmargin=1.2em]
   \item \textbf{Stories and steering vectors for a taxonomy of values.} Stories that work to derive steering vectors
@@ -112,7 +117,7 @@ with starting values but without decay.
 \end{itemize}
 
 \ifdefined\anonymous\else
-\vspace{1em}
+\vspace{0.3em}
 \noindent\textit{Written with the help of Claude (Anthropic); all figures and claims were checked by the author.}
 \fi
 

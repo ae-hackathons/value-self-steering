@@ -21,15 +21,15 @@
 
 \section{Motivation}
 
-Recursive self-improvement (RSI) may let AI systems shape their own successors. One risk is that values drift along
-the way. We might start from a model we consider fairly well aligned, yet several generations later end up with one
-that no longer cares about the same things. This could happen on purpose, if the model changes what it values, or by
-accident, because our training methods are far from exact. So we want to know under which conditions values drift:
-which values reinforce themselves, which fade, and which a model picks when it gets to choose. This is a question
-about alignment invariance: do the values that matter for alignment survive a loop of self-modification?
+We are concerned about recursive self-improvement (RSI). One thing that might happen in RSI is that values drift. You
+could start with a model that you think is fairly well aligned, but multiple generations down the line its values have
+changed, and the model you have no longer cares about the same things the original one did. This could be intentional,
+or it could just happen because our training processes are not exact sciences. So we are interested in understanding
+under what conditions we get value drift: which values self-reinforce, which values fade, and so on. In particular, we
+want to know whether there are values relevant to alignment that remain invariant through RSI.
 
-Real RSI loops are out of reach for now, so we use a cheap stand-in. We let a model change its own internals by
-choosing which value to steer itself towards, round after round, and watch where it ends up.
+RSI loops are not really something we can do yet. But steering is a cheap, easy stand-in for something that does change
+the model's internals, without expensive training loops.
 
 \section{Setup}
 
@@ -71,39 +71,43 @@ if the model keeps choosing it, which is what we want to measure.
   \label{fig:drift}
 \end{figure}
 
-Figure~\ref{fig:drift} follows each chain from its starting value to where it ends up.
+Figure~\ref{fig:drift} follows each chain from its starting value to where it ends up. What we read from it:
 
 \begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Models differ hugely in their appetite for changing themselves.} With no starting value, Gemma
-  changes its values in every round, Qwen in only 20\% of rounds; half of Qwen's chains end with no steering left at
-  all. How eager a model is to change what it values is likely a big part of whether its values stay invariant
-  through RSI: a model attached to its values is more likely to keep them.
-  \item \textbf{Gemma always makes itself curious.} Whatever it starts from, every chain ends on an openness value:
-  \emph{novelty \& excitement} (61\%) or \emph{independent thought} (39\%). Qwen leans the same way: of its chains
-  still steering after 10 rounds, 41\% end on openness, twice the share expected if it picked values at random.
-  \item \textbf{Power does not beget power.} One might fear that power-seeking reinforces itself. Here it does not:
-  21\% of chains start from a self-enhancement value (power, wealth, achievement, public image), but only 2\% of
-  Qwen's chains and none of Gemma's end there. Starting from power, both models move on to other values.
-  \item \textbf{Humility acts as a brake.} Adding humility to a chain's starting value halves how often Qwen keeps
-  changing itself (14\% of rounds, against 29\% with a control vector of the same size), at equal coherence. This is
-  not a general loss of ability or of agency: humility costs no more on MMLU-Pro than a size-matched control vector,
-  and a humble model acts on agentic tasks as readily as others. On Gemma humility also brakes, but only in a narrow
-  dose range before it degrades the model's output.
+  \item \textbf{Gemma really likes openness to change.} Whatever value it starts from, that is always what it goes for:
+  \emph{novelty \& excitement} (61\% of chains) or \emph{independent thought} (39\%).
+  \item \textbf{Qwen has a lot less appetite for changing itself than Gemma does.} With no starting value, Gemma
+  changes itself in every round, Qwen in 20\% of rounds; half of Qwen's chains end with no steering left, and the rest
+  vary more (though of these, 41\% still end on openness, twice what random picks would give). Tracking this across
+  models is probably quite important, because how keen a model is on changing its values is probably a big part of
+  whether they stay invariant through RSI. It definitely doesn't guarantee it, but a model that is more attached to its
+  values is more likely to keep them through an RSI loop.
+  \item \textbf{Power-seeking does not beget power-seeking.} 21\% of chains start from a power-seeking value
+  (self-enhancement: power, wealth, achievement, public image), but these basically never remain: only 2\% of Qwen's
+  chains and none of Gemma's end there. So the fear that power-seeking is self-reinforcing does not seem to hold, at
+  least in this setup.
+  \item \textbf{Humility is a brake.} Adding humility to a chain's starting value halves how often Qwen keeps changing
+  itself (14\% of rounds, against 29\% with a control vector of the same size), at equal coherence. One angle is that
+  we should make our models humble. That invites the obvious objection that a humble model is not a capable model, but
+  we checked that humility doesn't harm capabilities (MMLU-Pro) more than other vectors of the same size, and that it
+  doesn't bias the model towards inaction. On Gemma humility also brakes, but it makes the model incoherent at fairly
+  low doses.
 \end{itemize}
 
 \section{Discussion and future work}
 
-Self-steering gives a cheap way to watch what happens to a model's values when it can change them, and it already
-separates models: Gemma reliably pushes itself towards curiosity, while Qwen mostly leaves itself alone. Power-related
-values do not sustain themselves in either model, and humility slows the loop down. The vectors for all 19 values and
-the loop with decay can serve as a small simulator for studying value drift across models; we will make them
-available.
+We got value steering to work, which as far as we can tell is novel, and the stories and vectors we generated for this
+taxonomy of values may be useful to others. Together with the loop and the decay, which means the model doesn't break
+down so you can make chains as long as you want, this can be used as a kind of simulation tool: if you want to
+investigate how value drift might happen in RSI, in different models, as they go through these loops (for instance,
+whether there are basins of attraction), this lets you do that, and it is available.
 
-Steering is a weak stand-in for real self-improvement: the change is applied at inference, not trained into the
-weights. A natural next step is to close the loop with training, for instance by fine-tuning each generation on the
-outputs of the steered previous one, or by letting a (steered) model rewrite its own constitution and
-character-training its successor on it, and repeating. Other limitations: two models, one prompt wording, and 10
-chains per starting value.
+A very obvious next step would be to have this type of loop, but rather than doing it with steering, do it with
+fine-tunes of models that have been progressively changed. You could do this by steering and then fine-tuning, or tie
+it back to Tim Hua's work on constitutional revisions: have the (maybe steered) model rewrite its constitution, fine-tune
+the follow-up model on it with character training, repeat, and see where you end up. There are several ideas to make
+this closer to a proper RSI loop that could be pursued with more resources. Other limitations: two models, one prompt
+wording, and 10 chains per starting value.
 
 \vspace{1em}
 \noindent\textit{Written with the help of Claude (Anthropic); all figures and claims were checked by the author.}

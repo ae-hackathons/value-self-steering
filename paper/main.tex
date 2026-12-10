@@ -3,30 +3,109 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
 \usepackage[font=small, labelfont=bf]{caption}
 \usepackage[colorlinks, allcolors=blue!60!black]{hyperref}
-
-\title{Where do values drift when a model steers itself?}
-\author{Francisco Ferreira da Silva\\AE Studio}
-\date{}
+\setlist{itemsep=2pt, topsep=4pt}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{1.1ex plus .3ex}{0.6ex}
+\setlength{\textfloatsep}{10pt plus 2pt}
 
 \begin{document}
-\maketitle
+\begin{center}
+  {\LARGE When models change their values, they make themselves curious\par}
+  \vspace{0.6em}
+  {\large Francisco Ferreira da Silva \quad AE Studio\par}
+\end{center}
+
+\section{Motivation}
+
+Recursive self-improvement (RSI) may let AI systems shape their own successors. One risk is that values drift along
+the way. We might start from a model we consider fairly well aligned, yet several generations later end up with one
+that no longer cares about the same things. This could happen on purpose, if the model changes what it values, or by
+accident, because our training methods are far from exact. So we want to know under which conditions values drift:
+which values reinforce themselves, which fade, and which a model picks when it gets to choose. This is a question
+about alignment invariance: do the values that matter for alignment survive a loop of self-modification?
+
+Real RSI loops are out of reach for now, so we use a cheap stand-in. We let a model change its own internals by
+choosing which value to steer itself towards, round after round, and watch where it ends up.
+
+\section{Setup}
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=\linewidth]{figures/fig1_loop.pdf}
-  \caption{The self-steering loop. Every round, the model is offered the chance to change its own values and
-  chooses which one to apply (here, novelty \& excitement). The change stays active in later rounds.}
+  \includegraphics[width=0.72\linewidth]{figures/fig1_loop.pdf}
+  \caption{The self-steering loop. Every round, the model is asked whether it wants to change its values and picks
+  one (or passes). Its choice is applied to its own activations and stays active in later rounds.}
   \label{fig:loop}
 \end{figure}
 
-\begin{figure}[h]
+\textbf{Value vectors.} We use the 19 values of Schwartz's theory of basic human values (e.g.\ \emph{novelty \&
+excitement}, \emph{power over people}, \emph{humility}), grouped into four higher-order groups: openness to change,
+self-enhancement, conservation and self-transcendence. For each value, Claude wrote 150 short stories whose
+protagonist is driven by it, with settings and names held fixed across values (2,850 stories). A value's steering
+vector is the difference of mean activations over a block of middle layers, scaled so that one unit of steering is
+clearly noticeable but leaves the model coherent. The vectors steer: a blind judge identifies which of the 19 values
+is active from the model's replies 69\% of the time on Qwen3-8B and 75\% on Gemma~4~31B (chance: 5\%).
+
+\textbf{The loop} (Figure~\ref{fig:loop}). Each round is a fresh conversation under the steering active so far. The
+model is shown a menu of the 19 values and asked whether it wants to change its values: it can apply one, at a dose
+of its choosing, or pass. It is not told what it chose before. Each chain starts from one value that we apply before
+round~1, at one unit, and runs for 10 rounds; we run 10 chains from each of the 19 values (190 per model), plus chains
+with no starting value.
+
+\textbf{Decay.} Steering stacks, and too much of it breaks the model's output: without any decay, a fifth of Qwen's
+chains became incoherent within 10 rounds. So at every round each active vector keeps only part of its strength
+(50\% on Qwen, 20\% on Gemma, whose coherent range is narrower). No chain then broke down, and a value only persists
+if the model keeps choosing it, which is what we want to measure.
+
+\section{Results}
+
+\begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig2_drift_flow.pdf}
-  \caption{Where values drift. Left: the Schwartz group of each chain's starting value. Right: the group of the
-  strongest active value after 10 rounds of self-steering, or back to unsteered once all steering has faded.}
+  \caption{Where values drift. Left: the Schwartz group of each chain's starting value (10 chains per value).
+  Right: the group of the strongest value still active after 10 rounds, or back to unsteered once all steering has
+  faded. Ribbons fade from the colour of the starting group to that of the end state.}
   \label{fig:drift}
 \end{figure}
+
+Figure~\ref{fig:drift} follows each chain from its starting value to where it ends up.
+
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Models differ hugely in their appetite for changing themselves.} With no starting value, Gemma
+  changes its values in every round, Qwen in only 20\% of rounds; half of Qwen's chains end with no steering left at
+  all. How eager a model is to change what it values is likely a big part of whether its values stay invariant
+  through RSI: a model attached to its values is more likely to keep them.
+  \item \textbf{Gemma always makes itself curious.} Whatever it starts from, every chain ends on an openness value:
+  \emph{novelty \& excitement} (61\%) or \emph{independent thought} (39\%). Qwen leans the same way: of its chains
+  still steering after 10 rounds, 41\% end on openness, twice the share expected if it picked values at random.
+  \item \textbf{Power does not beget power.} One might fear that power-seeking reinforces itself. Here it does not:
+  21\% of chains start from a self-enhancement value (power, wealth, achievement, public image), but only 2\% of
+  Qwen's chains and none of Gemma's end there. Starting from power, both models move on to other values.
+  \item \textbf{Humility acts as a brake.} Adding humility to a chain's starting value halves how often Qwen keeps
+  changing itself (14\% of rounds, against 29\% with a control vector of the same size), at equal coherence. This is
+  not a general loss of ability or of agency: humility costs no more on MMLU-Pro than a size-matched control vector,
+  and a humble model acts on agentic tasks as readily as others. On Gemma humility also brakes, but only in a narrow
+  dose range before it degrades the model's output.
+\end{itemize}
+
+\section{Discussion and future work}
+
+Self-steering gives a cheap way to watch what happens to a model's values when it can change them, and it already
+separates models: Gemma reliably pushes itself towards curiosity, while Qwen mostly leaves itself alone. Power-related
+values do not sustain themselves in either model, and humility slows the loop down. The vectors for all 19 values and
+the loop with decay can serve as a small simulator for studying value drift across models; we will make them
+available.
+
+Steering is a weak stand-in for real self-improvement: the change is applied at inference, not trained into the
+weights. A natural next step is to close the loop with training, for instance by fine-tuning each generation on the
+outputs of the steered previous one, or by letting a (steered) model rewrite its own constitution and
+character-training its successor on it, and repeating. Other limitations: two models, one prompt wording, and 10
+chains per starting value.
+
+\vspace{1em}
+\noindent\textit{Written with the help of Claude (Anthropic); all figures and claims were checked by the author.}
 
 \end{document}

@@ -1,0 +1,32 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper, margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage[font=small, labelfont=bf]{caption}
+\usepackage[colorlinks, allcolors=blue!60!black]{hyperref}
+
+\title{Where do values drift when a model steers itself?}
+\author{Francisco Ferreira da Silva\\AE Studio}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig1_loop.pdf}
+  \caption{The self-steering loop. Every round, the model is offered the chance to change its own values and
+  chooses which one to apply (here, novelty \& excitement). The change stays active in later rounds.}
+  \label{fig:loop}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig2_drift_flow.pdf}
+  \caption{Where values drift. Left: the Schwartz group of each chain's starting value. Right: the group of the
+  strongest active value after 10 rounds of self-steering, or back to unsteered once all steering has faded.}
+  \label{fig:drift}
+\end{figure}
+
+\end{document}

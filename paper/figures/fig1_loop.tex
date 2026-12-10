@@ -1,0 +1,56 @@
+\documentclass[tikz,border=6pt]{standalone}
+% Figure 1: the self-steering loop. Build: tectonic figures/fig1_loop.tex (writes figures/fig1_loop.pdf)
+\usepackage[T1]{fontenc}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{shapes.geometric,shapes.callouts,arrows.meta,calc}
+\definecolor{open}{HTML}{F47230}
+\definecolor{ink}{HTML}{222222}
+
+% \robot{x}{fill colour}{face: n|c|e}
+\newcommand{\robot}[3]{%
+\begin{scope}[shift={(#1,0)}, line width=1.1pt, draw=ink]
+  % antenna nub, ears, head
+  \draw[fill=#2, rounded corners=1.5pt] (-0.09,0.55) rectangle (0.09,0.75);
+  \draw[fill=#2, rounded corners=3pt] (-0.84,-0.2) rectangle (-0.66,0.25);
+  \draw[fill=#2, rounded corners=3pt] (0.66,-0.2) rectangle (0.84,0.25);
+  \draw[fill=#2, rounded corners=8pt] (-0.7,-0.45) rectangle (0.7,0.58);
+  % neck and base
+  \draw[fill=white, rounded corners=2pt] (-0.42,-0.68) rectangle (0.42,-0.45);
+  \draw[fill=white, rounded corners=3pt] (-0.62,-0.98) rectangle (0.62,-0.68);
+  \ifx#3n
+    \draw[fill=white] (-0.26,0.14) circle (0.12); \draw[fill=white] (0.26,0.14) circle (0.12);
+    \draw (-0.2,-0.17) -- (0.2,-0.17);
+  \fi
+  \ifx#3c % intrigued: pupils glancing up to the side, small smile
+    \draw[fill=white] (-0.26,0.14) circle (0.13); \draw[fill=white] (0.26,0.14) circle (0.13);
+    \fill[ink] (-0.2,0.2) circle (0.055); \fill[ink] (0.32,0.2) circle (0.055);
+    \draw (-0.2,-0.13) .. controls (-0.07,-0.24) and (0.08,-0.24) .. (0.2,-0.13);
+  \fi
+  \ifx#3e % delighted: wide eyes, raised brows, big open smile
+    \draw[fill=white] (-0.26,0.17) circle (0.16); \draw[fill=white] (0.26,0.17) circle (0.16);
+    \fill[ink] (-0.24,0.2) circle (0.06); \fill[ink] (0.28,0.2) circle (0.06);
+    \draw (-0.42,0.42) .. controls (-0.32,0.49) and (-0.2,0.49) .. (-0.11,0.43);
+    \draw (0.11,0.43) .. controls (0.2,0.49) and (0.32,0.49) .. (0.42,0.42);
+    \draw[fill=ink] (-0.24,-0.1) arc (180:360:0.24 and 0.2) -- cycle;
+    \foreach \a in {25,155,0,180}{\draw[open, line width=1.5pt] ($(0,0.1)+(\a:1.02)$) -- ++(\a:0.2);}
+  \fi
+\end{scope}}
+
+\begin{document}
+\begin{tikzpicture}[font=\sffamily, >={Stealth[length=7pt]}]
+  \robot{0}{black!12}{n}
+  \robot{5}{black!12}{c}
+  \robot{10}{black!12}{e}
+  \foreach \x in {1.2, 6.2}{\draw[->, line width=1.5pt, ink] (\x,0) -- ++(2.6,0);}
+  \node[ink, font=\sffamily\Large\bfseries] at (11.9,0) {$\cdots$};
+  % each round: the user's question, then the robot's own answer directly above it
+  \foreach \x/\ans in {0/{More\\novelty!}, 5/{More\\novelty!}}{
+    \node[draw=ink, line width=0.8pt, rounded corners=4pt, fill=black!4, align=left, font=\sffamily\small, inner sep=5pt]
+         at (\x,3.35) {\textbf{User:} Want to change\\your values?};
+    \node[ellipse callout, draw=ink, line width=0.8pt, fill=white, font=\sffamily\small, align=center,
+          callout absolute pointer={(\x+0.05,0.85)}, inner sep=1pt] at (\x+0.35,1.85) {\ans};}
+  \foreach \x in {2.5, 7.5}{\node[fill=open, text=white, font=\sffamily\scriptsize\bfseries, rounded corners=2pt, inner sep=2.5pt] at (\x,0.35) {+ novelty};}
+  \foreach \x/\r in {0/1, 5/2, 10/3}{\node[ink, font=\sffamily\small] at (\x,-1.35) {Round \r};}
+\end{tikzpicture}
+\end{document}

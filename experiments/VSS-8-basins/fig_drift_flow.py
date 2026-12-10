@@ -46,7 +46,9 @@ INK = "#191919"
 PANELS = [("Qwen3-8B", 0.5), ("Gemma 4 31B", 0.2)]
 GAP_IN, GAP_OUT = 0.0012, 0.03   # gaps between values within a group, and between groups
 STRIP = 0.018                    # width of the value strips at each end
-MIN_SEP = 0.036                  # minimum vertical distance between end labels
+MIN_SEP = 0.036  # scaled by SEP below
+FS, SEP = 1.0, 1.0  # font scale, label-spacing scale (set per output in main)
+#                 # minimum vertical distance between end labels
 MIN_LABEL = 0.025                # end values below this share are merged per group (and still labelled)
 
 
@@ -140,10 +142,10 @@ def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
     for v, (top, bot) in lpos.items():
         ax.add_patch(Rectangle((X0, bot), STRIP, top - bot, facecolor=GCOLOR[group(v)], edgecolor="none", zorder=3))
         if not by_group:
-            ax.text(X0 - 0.015, (top + bot) / 2, LABEL[v], ha="right", va="center", fontsize=10, color=INK)
+            ax.text(X0 - 0.015, (top + bot) / 2, LABEL[v], ha="right", va="center", fontsize=10 * FS, color=INK)
     if by_group:
         for g, (top, bot, _) in group_spans(lpos).items():
-            ax.text(X0 - 0.015, (top + bot) / 2, g, ha="right", va="center", fontsize=16, color=INK)
+            ax.text(X0 - 0.015, (top + bot) / 2, g, ha="right", va="center", fontsize=16 * FS, color=INK)
     labels = []
     for v, (top, bot) in rpos.items():
         ax.add_patch(Rectangle((X1 - STRIP, bot), STRIP, top - bot,
@@ -158,17 +160,17 @@ def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
     ys = [y for y, _ in labels]
     adj = list(ys)
     for i in range(1, len(adj)):
-        adj[i] = min(adj[i], adj[i - 1] - MIN_SEP)
+        adj[i] = min(adj[i], adj[i - 1] - MIN_SEP * SEP)
     if adj and adj[-1] < 0:
         shift = -adj[-1]
         adj = [y + shift for y in adj]
         for i in range(len(adj) - 2, -1, -1):
-            adj[i] = max(adj[i], adj[i + 1] + MIN_SEP) if adj[i] - adj[i + 1] < MIN_SEP else adj[i]
+            adj[i] = max(adj[i], adj[i + 1] + MIN_SEP * SEP) if adj[i] - adj[i + 1] < MIN_SEP * SEP else adj[i]
     for (y, text), ya in zip(labels, adj):
-        ax.text(X1 + 0.03, ya, text, ha="left", va="center", fontsize=16 if by_group else 12.5, color=INK)
+        ax.text(X1 + 0.03, ya, text, ha="left", va="center", fontsize=(16 if by_group else 12.5) * FS, color=INK)
         if abs(ya - y) > 0.002:
             ax.plot([X1 + 0.004, X1 + 0.026], [y, ya], color="#999999", lw=0.8, clip_on=False)
-    ax.set_title(title, loc="center", fontsize=22, fontweight="demibold", color=INK, pad=16)
+    ax.set_title(title, loc="center", fontsize=22 * FS, fontweight="demibold", color=INK, pad=16 * FS)
     ax.set_xlim(X0, X1)
     ax.set_ylim(-0.005, 1.005)
     ax.axis("off")
@@ -180,8 +182,12 @@ def main():
     out = HERE / "figures"
     out.mkdir(exist_ok=True)
     # drift_flow: a label per value; drift_flow_groups: same picture, a label per Schwartz group
-    for name, by_group in (("drift_flow", False), ("drift_flow_groups", True)):
-        fig, axes = plt.subplots(1, 2, figsize=(21, 8.5), gridspec_kw={"wspace": 1.05})
+    # *_paper: sized for a 17 cm text width (labels about 9 pt once placed)
+    global FS, SEP
+    outputs = [("drift_flow", False, (21, 8.5), 1.05, 1.0, 1.0), ("drift_flow_groups", True, (21, 8.5), 1.05, 1.0, 1.0),
+               ("drift_flow_groups_paper", True, (11, 4.4), 2.0, 0.85, 1.6)]
+    for name, by_group, size, wspace, FS, SEP in outputs:
+        fig, axes = plt.subplots(1, 2, figsize=size, gridspec_kw={"wspace": wspace})
         for ax, (model, lam) in zip(axes, PANELS):
             draw(ax, df[(df.model == model) & (df.decay == lam) & (df.condition == "value")], model, by_group)
         for ext in ("png", "pdf"):

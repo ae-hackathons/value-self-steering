@@ -1,0 +1,219 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>1. Why</title>
+<style>html,body{margin:0;overflow:hidden}#wrap{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}svg{display:block}</style>
+</head><body>
+<div id="wrap"><svg id="stage" width="1920" height="1080" viewBox="0 0 1920 1080"></svg></div>
+<script src="/_engine/kit.js"></script>
+<script src="../assets/assets.js"></script>
+<script>
+// Beat durations in seconds, sized to the voiceover script at about 2.4 words a second plus about 1 s.
+const BEATS = [
+    { id: "drift",    duration: 12, label: "values drift" },
+    { id: "aligned",  duration: 11.5, label: "no guarantee" },
+    { id: "question", duration: 6, label: "the question" },
+    { id: "stand-in", duration: 21, label: "steering as a stand-in" },
+];
+// Cue times in seconds from the start of each beat.
+const CUES = {
+    drift:      { "gen-2": 1.4, "caption-chooses": 4.2, "gen-3": 6.0, "caption-imperfect": 8.0, "gen-4": 9.6 },
+    aligned:    { "captions-out": 0.3, check: 2.6, doubts: 7.0, _stagger: 0.35 },
+    question:   { "fade-back": 0.2, ask: 0.6, invariant: 2.2 },
+    "stand-in": { "clear": 0.2, rsi: 0.8, strike: 2.4, "robot-in": 4.6, push: 5.4, label: 6.6, "stand-in": 7.8, "band-shift": 12.4, still: 13.4 },
+};
+const { colors, fonts, easeInOut, easeOut, lerp, clamp, mix, progress, text, pill, bump } = KIT;
+const { robot } = KIT.assets;
+const groups = KIT.assetColors;
+
+/** The row of generations: head centers, size, and the band each generation ends up holding. */
+const ROW = { xs: [270, 730, 1190, 1650], y: 580, size: 230 };
+/** Where the row goes when it fades back behind the question. */
+const BACK = { y: 850, size: 170, opacity: 0.35 };
+const BANDS = [groups.transcendence, groups.conservation, groups.openness, groups.enhancement];
+const CAPTION_Y = 395;
+const MARK_Y = 370;
+
+/**
+ * An arrow from (x1, y) to (x2, y), drawn from its tail as `amount` rises to 1; `wobbly` makes the shaft a wave.
+ */
+function arrow({ x1, x2, y, amount, wobbly = false, color = colors.dim, width = 6, head = 18, opacity = 1 }) {
+    if (amount <= 0 || opacity <= 0) return "";
+    const end = x2 - head * 0.8;
+    let d = `M ${x1} ${y}`;
+    if (wobbly) {
+        const steps = 40;
+        for (let k = 1; k <= steps; k++) {
+            const u = k / steps;
+            const x = lerp(x1, end, u);
+            d += ` L ${x.toFixed(1)} ${(y + 11 * Math.sin(u * Math.PI * 4) * Math.sin(u * Math.PI)).toFixed(1)}`;
+        }
+    } else {
+        d += ` L ${end} ${y}`;
+    }
+    const headOpacity = clamp((amount - 0.8) / 0.2);
+    return `<g opacity="${opacity}">`
+        + `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${1 - amount}"/>`
+        + `<polygon points="${x2},${y} ${x2 - head},${y - head * 0.7} ${x2 - head},${y + head * 0.7}" fill="${color}" opacity="${headOpacity}"/>`
+        + `</g>`;
+}
+
+/**
+ * The row of four generations.
+ *
+ * @param births - For each generation, 0 to 1: how far it has come out of its parent (the first is always 1).
+ * @param shifts - For each generation, 0 to 1: how far its band has drifted from its parent's value to its own.
+ * @param back - 0 to 1: how far the row has faded back behind the question.
+ * @param fade - Overall opacity.
+ * @param clock - The idle clock for the bob.
+ */
+function row({ births, shifts, back = 0, fade = 1, clock }) {
+    if (fade <= 0) return "";
+    const size = lerp(ROW.size, BACK.size, back);
+    const y = lerp(ROW.y, BACK.y, back);
+    const opacity = lerp(1, BACK.opacity, back) * fade;
+    let svg = "";
+    for (let i = 1; i < 4; i++) {
+        const x1 = ROW.xs[i - 1] + 0.68 * size;
+        const x2 = ROW.xs[i] - 0.68 * size;
+        svg += arrow({ x1, x2, y, amount: clamp(births[i] * 1.25), wobbly: i === 2, opacity });
+    }
+    for (let i = 0; i < 4; i++) {
+        if (births[i] <= 0) continue;
+        const x = i === 0 ? ROW.xs[0] : lerp(ROW.xs[i - 1], ROW.xs[i], easeInOut(births[i]));
+        const band = i === 0 ? BANDS[0] : mix(BANDS[i - 1], BANDS[i], shifts[i]);
+        svg += robot({ x, y, size, band, time: clock + i * 0.8, opacity: opacity * clamp(births[i] * 1.6) });
+    }
+    return svg;
+}
+
+/** The drift beat's births and band shifts at a time in that beat. */
+function driftState(time) {
+    const cues = CUES.drift;
+    const births = [1];
+    const shifts = [1];
+    for (const n of [2, 3, 4]) {
+        births.push(progress(time, cues[`gen-${n}`], 0.9, (x) => x));
+        shifts.push(progress(time, cues[`gen-${n}`] + 0.5, 0.8, easeInOut));
+    }
+    return { births, shifts };
+}
+
+/** The two captions over the first two arrows. */
+function captions(time, opacity = 1) {
+    const cues = CUES.drift;
+    let svg = "";
+    const items = [
+        { at: cues["caption-chooses"], x: (ROW.xs[0] + ROW.xs[1]) / 2, words: "model chooses" },
+        { at: cues["caption-imperfect"], x: (ROW.xs[1] + ROW.xs[2]) / 2, words: "imperfect alignment" },
+    ];
+    for (const item of items) {
+        const shown = progress(time, item.at, 0.6);
+        svg += text({ x: item.x, y: CAPTION_Y + 12 * (1 - shown), text: item.words, size: 34, weight: 600,
+            anchor: "middle", opacity: shown * opacity });
+    }
+    return svg;
+}
+
+/** A check mark above the first robot (drawn from its start) and question marks above the others. */
+function marks(time, opacity = 1) {
+    if (opacity <= 0) return "";
+    const cues = CUES.aligned;
+    const drawn = progress(time, cues.check, 0.6, easeInOut);
+    const cx = ROW.xs[0], cy = MARK_Y - 25;
+    let svg = "";
+    if (drawn > 0) {
+        svg += `<path d="M ${cx - 30} ${cy} L ${cx - 8} ${cy + 24} L ${cx + 34} ${cy - 26}" fill="none" stroke="${colors.accent}" `
+            + `stroke-width="12" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1" `
+            + `stroke-dashoffset="${1 - drawn}" opacity="${opacity}"/>`;
+    }
+    for (let i = 1; i < 4; i++) {
+        const shown = progress(time, cues.doubts + (i - 1) * cues._stagger, 0.5);
+        svg += text({ x: ROW.xs[i], y: MARK_Y + 14 * (1 - shown), text: "?", size: 84, weight: 700, anchor: "middle",
+            opacity: shown * opacity });
+    }
+    return svg;
+}
+
+/** The question, with "invariant" turning to the accent color as `highlight` rises. */
+function question(opacity, highlight) {
+    if (opacity <= 0) return "";
+    const style = `font-family="${fonts.sans}" font-size="84" font-weight="700" text-anchor="middle" fill="${colors.text}"`;
+    return `<g opacity="${opacity}">`
+        + `<text x="960" y="400" ${style}>Are there values that are</text>`
+        + `<text x="960" y="510" ${style}><tspan fill="${mix(colors.text, colors.accent, highlight)}">invariant</tspan> under these loops?</text>`
+        + `</g>`;
+}
+
+const DRIFT_END = driftState(1000);
+const draw = {
+    /** One generation after another, each coming out of its parent, its value band drifting. */
+    drift(time, context) {
+        const { births, shifts } = driftState(time);
+        return { svg: row({ births, shifts, clock: context.clock }) + captions(time) };
+    },
+    /** The captions clear; a check over the first robot, question marks over its successors. */
+    aligned(time, context) {
+        const cues = CUES.aligned;
+        const out = 1 - progress(time, cues["captions-out"], 0.5);
+        let svg = row({ ...DRIFT_END, clock: context.clock });
+        svg += captions(1000, out);
+        svg += marks(time);
+        return { svg };
+    },
+    /** The row falls back and shrinks; the question takes the stage. */
+    question(time, context) {
+        const cues = CUES.question;
+        const back = progress(time, cues["fade-back"], 0.8, easeInOut);
+        let svg = row({ ...DRIFT_END, back, clock: context.clock });
+        svg += marks(1000, 1 - back);
+        const asked = progress(time, cues.ask, 0.7);
+        svg += `<g transform="translate(0 ${16 * (1 - asked)})">${question(asked, progress(time, cues.invariant, 0.6))}</g>`;
+        return { svg };
+    },
+    /** The RSI loop is out of reach; one robot gets steered instead. Ends still. */
+    "stand-in"(time, context) {
+        const cues = CUES["stand-in"];
+        const clear = 1 - progress(time, cues.clear, 0.6);
+        let svg = row({ ...DRIFT_END, back: 1, fade: clear, clock: context.clock });
+        svg += question(clear, 1);
+
+        // "RSI loop", struck through, out of reach
+        const rsi = progress(time, cues.rsi, 0.6);
+        const strike = progress(time, cues.strike, 0.5, easeInOut);
+        const recede = lerp(1, 0.6, progress(time, cues["robot-in"], 0.8));
+        const pillX = 820, pillTop = 160, pillWidth = 300, pillMid = pillTop + 0.9 * 48;
+        let top = pill({ x: pillX, y: pillTop, width: pillWidth, text: "RSI loop", size: 48, anchor: "middle",
+            fill: colors.surface, borderColor: colors.border, textColor: colors.text });
+        top += `<line x1="${pillX - 135}" y1="${pillMid}" x2="${lerp(pillX - 135, pillX + 135, strike)}" y2="${pillMid}" `
+            + `stroke="${colors.text}" stroke-width="7" stroke-linecap="round" opacity="${strike > 0 ? 1 : 0}"/>`;
+        top += text({ x: pillX + 190, y: pillMid + 15, text: "out of reach", size: 44, color: colors.dim,
+            opacity: progress(time, cues.strike + 0.3, 0.5) });
+        svg += `<g opacity="${rsi * recede}">${top}</g>`;
+
+        // One robot, steered: an arrow pushes into its head, and its band shifts
+        const rx = 960, ry = 580, rsize = 260;
+        const enter = progress(time, cues["robot-in"], 0.8);
+        const push = progress(time, cues.push, 0.7, easeInOut);
+        const nudge = 16 * bump({ phase: progress(time, cues.push + 0.6, 0.5, (x) => x) });
+        const band = mix(groups.conservation, groups.openness, progress(time, cues["band-shift"], 0.8, easeInOut));
+        // The bob freezes at its first crest after the "still" cue, so the last seconds are a fully still frame
+        const beatStart = context.clipTime - time;
+        const crest = (Math.PI / 2 + Math.ceil(((beatStart + cues.still) * 2.2 - Math.PI / 2) / Math.PI) * Math.PI) / 2.2;
+        const freezeAt = crest - beatStart;
+        const bobClock = context.clock - Math.max(0, time - freezeAt);
+        svg += `<g transform="translate(${nudge} ${40 * (1 - enter)})">`
+            + robot({ x: rx, y: ry, size: rsize, band, time: bobClock, opacity: enter }) + `</g>`;
+        svg += arrow({ x1: 340, x2: rx - 0.62 * rsize + nudge, y: ry - 10, amount: push,
+            color: colors.accent, width: 12, head: 34 });
+
+        const label = progress(time, cues.label, 0.6);
+        svg += text({ x: rx, y: 870 + 12 * (1 - label), text: "activation steering", size: 60, weight: 700,
+            anchor: "middle", opacity: label });
+        const standIn = progress(time, cues["stand-in"], 0.6);
+        svg += text({ x: rx, y: 950 + 12 * (1 - standIn), text: "a cheap stand-in", size: 48, weight: 600,
+            color: colors.accent, anchor: "middle", opacity: standIn });
+        return { svg };
+    },
+};
+KIT.mount({ beats: BEATS, cues: CUES, draw });
+</script>
+</body></html>

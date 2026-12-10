@@ -1,0 +1,249 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>4. Close</title>
+<style>html,body{margin:0;overflow:hidden}#wrap{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}svg{display:block}</style>
+</head><body>
+<div id="wrap"><svg id="stage" width="1920" height="1080" viewBox="0 0 1920 1080"></svg></div>
+<script src="/_engine/kit.js"></script>
+<script src="../assets/assets.js"></script>
+<script>
+// Beat durations in seconds. Lengthen a beat here; the extra time becomes a hold at its end.
+const BEATS = [
+    { id: "next",         duration: 12,   label: "next step" },
+    { id: "constitution", duration: 9.5,  label: "a fine-tuning loop" },
+    { id: "punchline",    duration: 14.5, label: "the result" },
+];
+// Cue times in seconds from the start of each beat.
+const CUES = {
+    next:         { "stand-in": 1.0, arrow: 5.8, "loops-in": 6.6, highlight: 9.2 },
+    constitution: { "card-up": 0, "model-in": 1.2, rewrites: 2.8, train: 5.6, successor: 6.6, again: 7.6 },
+    punchline:    { "clear": 0, gemma: 0.5, qwen: 2.8, power: 4.6, strike: 6.0, title: 7.8 },
+};
+const { colors, fonts, easeInOut, easeOut, lerp, mix, progress, clamp, text, pill, card } = KIT;
+const { robot, valuePill } = KIT.assets;
+
+// ---------- small drawings used only in this clip ----------
+
+/** A straight arrow from (x1, y1) toward (x2, y2), drawn to `amount` of its length, with a head at its tip. */
+function arrow({ x1, y1, x2, y2, amount = 1, color = colors.dim, width = 5, opacity = 1, dash = "" }) {
+    if (amount <= 0 || opacity <= 0) return "";
+    const x = lerp(x1, x2, amount), y = lerp(y1, y2, amount);
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const head = 18;
+    const hx1 = x - head * Math.cos(angle - 0.45), hy1 = y - head * Math.sin(angle - 0.45);
+    const hx2 = x - head * Math.cos(angle + 0.45), hy2 = y - head * Math.sin(angle + 0.45);
+    const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
+    return `<g opacity="${opacity}"><line x1="${x1}" y1="${y1}" x2="${x - 4 * Math.cos(angle)}" y2="${y - 4 * Math.sin(angle)}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"${dashAttr}/>`
+        + `<polyline points="${hx1},${hy1} ${x},${y} ${hx2},${hy2}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+
+/** A cubic Bézier arrow drawn to `amount` of its parameter, with a head at its tip. */
+function curvedArrow({ p0, p1, p2, p3, amount = 1, color = colors.dim, width = 4, opacity = 1, dash = "" }) {
+    if (amount <= 0 || opacity <= 0) return "";
+    const at = (t) => {
+        const u = 1 - t;
+        return {
+            x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+            y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+        };
+    };
+    const n = 60, pts = [];
+    for (let i = 0; i <= n; i++) pts.push(at((amount * i) / n));
+    const tip = pts[pts.length - 1], before = at(Math.max(0, amount - 0.02));
+    const angle = Math.atan2(tip.y - before.y, tip.x - before.x);
+    const head = 18;
+    const h1 = { x: tip.x - head * Math.cos(angle - 0.45), y: tip.y - head * Math.sin(angle - 0.45) };
+    const h2 = { x: tip.x - head * Math.cos(angle + 0.45), y: tip.y - head * Math.sin(angle + 0.45) };
+    const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
+    return `<g opacity="${opacity}"><polyline points="${pts.map((p) => `${p.x},${p.y}`).join(" ")}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"${dashAttr}/>`
+        + `<polyline points="${h1.x},${h1.y} ${tip.x},${tip.y} ${h2.x},${h2.y}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+
+/** A small circular "loop" arrow icon centered at (x, y). */
+function loopIcon({ x, y, r, color, opacity = 1 }) {
+    const a0 = -0.35 * Math.PI, a1 = 1.45 * Math.PI;
+    const sx = x + r * Math.cos(a0), sy = y + r * Math.sin(a0);
+    const ex = x + r * Math.cos(a1), ey = y + r * Math.sin(a1);
+    const w = r * 0.28;
+    // arrowhead at the end of the arc, pointing along the tangent
+    const tang = a1 + Math.PI / 2;
+    const hx = ex + Math.cos(tang) * r * 0.05, hy = ey + Math.sin(tang) * r * 0.05;
+    const h = r * 0.55;
+    const b1 = { x: hx - h * Math.cos(tang - 0.6), y: hy - h * Math.sin(tang - 0.6) };
+    const b2 = { x: hx - h * Math.cos(tang + 0.6), y: hy - h * Math.sin(tang + 0.6) };
+    return `<g opacity="${opacity}"><path d="M ${sx} ${sy} A ${r} ${r} 0 1 1 ${ex} ${ey}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`
+        + `<polyline points="${b1.x},${b1.y} ${hx},${hy} ${b2.x},${b2.y}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+
+/** The "fine-tuning loops" card: (cx, cy) its center, `scale` 1 at full size, `lit` 0 to 1 for the accent. */
+function loopsCard({ cx, cy, scale = 1, lit = 0, opacity = 1 }) {
+    if (opacity <= 0) return "";
+    const w = 720 * scale, h = 170 * scale;
+    const textColor = mix(colors.text, colors.accent, lit);
+    const content = loopIcon({ x: cx - w / 2 + 80 * scale, y: cy, r: 30 * scale, color: mix(colors.dim, colors.accent, lit) })
+        + text({ x: cx - w / 2 + 140 * scale, y: cy + 21 * scale, text: "fine-tuning loops", size: 60 * scale, weight: 700, color: textColor });
+    return card({
+        x: cx - w / 2, y: cy - h / 2, width: w, height: h,
+        fill: mix(colors.surface, colors.accentSoft, lit),
+        borderColor: mix(colors.border, colors.accent, lit),
+        borderWidth: 2 + 2 * lit,
+        content, opacity,
+    });
+}
+
+/** A constitution: a document card with a title and text lines that write in as `written` runs 0 to 1. */
+function constitutionDoc({ x, y, width = 260, height = 320, written = 1, opacity = 1 }) {
+    if (opacity <= 0) return "";
+    let content = text({ x: x + width / 2, y: y + 58, text: "Constitution", size: 32, weight: 700, anchor: "middle" });
+    content += `<line x1="${x + 28}" y1="${y + 82}" x2="${x + width - 28}" y2="${y + 82}" stroke="${colors.border}" stroke-width="2"/>`;
+    const rows = [0.92, 0.78, 0.86, 0.64, 0.88, 0.7, 0.5];
+    rows.forEach((frac, i) => {
+        const p = clamp(written * rows.length - i);
+        if (p <= 0) return;
+        const w = (width - 56) * frac * p;
+        content += `<rect x="${x + 28}" y="${y + 110 + i * 28}" width="${w}" height="10" rx="5" fill="${colors.track}"/>`;
+    });
+    return card({ x, y, width, height, content, opacity });
+}
+
+// ---------- scenes, so that a beat can start from the previous beat's last frame ----------
+
+const STEER = { x: 430, y: 540 };
+const LOOPS = { x: 1270, y: 540 };
+const LOOPS_TOP = { x: 960, y: 140, scale: 0.7 };
+
+/** Beat 1's picture: steering, an arrow, and the fine-tuning loops card. */
+function nextScene({ standIn = 1, arrowAmount = 1, loopsIn = 1, lit = 1, fade = 0, cardMove = 0 }) {
+    const o = 1 - fade;
+    let svg = "";
+    svg += pill({ x: STEER.x, y: STEER.y - 40, text: "steering", size: 44, anchor: "middle", fill: colors.surface, borderColor: colors.border, textColor: colors.text, opacity: o });
+    svg += text({ x: STEER.x, y: STEER.y + 100, text: "a stand-in", size: 32, color: colors.dim, anchor: "middle", opacity: o * standIn });
+    svg += arrow({ x1: 650, y1: STEER.y, x2: 880, y2: STEER.y, amount: arrowAmount, opacity: o });
+    svg += text({ x: LOOPS.x, y: LOOPS.y - 125, text: "next step", size: 32, color: colors.dim, anchor: "middle", opacity: o * loopsIn });
+    const m = easeInOut(cardMove);
+    svg += loopsCard({
+        cx: lerp(LOOPS.x, LOOPS_TOP.x, m),
+        cy: lerp(LOOPS.y, LOOPS_TOP.y, m) + 30 * (1 - loopsIn),
+        scale: lerp(1, LOOPS_TOP.scale, m),
+        lit, opacity: loopsIn,
+    });
+    return svg;
+}
+
+const ROW = 560;
+const MODEL = { x: 330, y: 540 };
+const SUCC = { x: 1590, y: 540 };
+const DOC = { x: 830, y: 410, width: 260, height: 340 };
+
+/** Beat 2's picture: the cycle, model → constitution → successor → (faint) the next constitution. */
+function cycleScene({ clock, modelIn = 1, rewrites = 1, written = 1, train = 1, successorIn = 1, again = 1, fade = 0 }) {
+    const o = 1 - fade;
+    if (o <= 0) return "";
+    let svg = "";
+    svg += robot({ x: MODEL.x, y: MODEL.y - 20 * (1 - modelIn), size: 240, face: "neutral", band: KIT.assetColors.openness, label: "model", time: clock, opacity: o * modelIn });
+    svg += arrow({ x1: 500, y1: ROW, x2: 805, y2: ROW, amount: rewrites, opacity: o });
+    svg += text({ x: 655, y: ROW - 26, text: "rewrites", size: 30, color: colors.dim, anchor: "middle", opacity: o * clamp(rewrites * 2 - 1) });
+    svg += constitutionDoc({ ...DOC, written, opacity: o * clamp(rewrites * 1.5 - 0.5) });
+    svg += arrow({ x1: 1115, y1: ROW, x2: 1425, y2: ROW, amount: train, opacity: o });
+    svg += text({ x: 1270, y: ROW - 26, text: "character training", size: 30, color: colors.dim, anchor: "middle", opacity: o * clamp(train * 2 - 1) });
+    svg += robot({ x: SUCC.x, y: SUCC.y - 20 * (1 - successorIn), size: 240, face: "neutral", label: "successor", time: clock === null ? null : clock + 1.3, opacity: o * successorIn });
+    svg += curvedArrow({
+        p0: { x: SUCC.x, y: 785 }, p1: { x: SUCC.x, y: 950 }, p2: { x: 1010, y: 950 }, p3: { x: 1010, y: 775 },
+        amount: again, opacity: o * 0.6, dash: "10 12",
+    });
+    svg += text({ x: 1300, y: 975, text: "writes the next one", size: 30, color: colors.dim, anchor: "middle", opacity: o * 0.8 * clamp(again * 2 - 1) });
+    return svg;
+}
+
+// ---------- beats ----------
+
+const draw = {
+    /** Steering, a stand-in; the next step is fine-tuning loops. */
+    next(time, context) {
+        const cues = CUES.next;
+        return {
+            svg: nextScene({
+                standIn: progress(time, cues["stand-in"], 0.6),
+                arrowAmount: progress(time, cues.arrow, 0.7, easeInOut),
+                loopsIn: progress(time, cues["loops-in"], 0.7),
+                lit: progress(time, cues.highlight, 0.6),
+            }),
+        };
+    },
+    /** The loop built in order: model, constitution, character training, successor, and back. */
+    constitution(time, context) {
+        const cues = CUES.constitution;
+        const fade = progress(time, cues["card-up"], 0.5);
+        let svg = nextScene({ fade, cardMove: progress(time, cues["card-up"], 0.9, (x) => x) });
+        svg += cycleScene({
+            clock: context.clock,
+            modelIn: progress(time, cues["model-in"], 0.6),
+            rewrites: progress(time, cues.rewrites, 0.6, easeInOut),
+            written: progress(time, cues.rewrites + 0.5, 1.6, (x) => x),
+            train: progress(time, cues.train, 0.6, easeInOut),
+            successorIn: progress(time, cues.successor, 0.6),
+            again: progress(time, cues.again, 0.9, easeInOut),
+        });
+        return { svg };
+    },
+    /** Three panels, one per clause, then the title line; ends on a still frame. */
+    punchline(time, context) {
+        const cues = CUES.punchline;
+        const clear = progress(time, cues.clear, 0.6);
+        // The bob stops once the title starts; the rest of the beat is a still frame in an export
+        const still = context.clock - Math.max(0, time - cues.title);
+        let svg = "";
+        svg += nextScene({ fade: 1, cardMove: 1, loopsIn: 1 - clear });
+        svg += cycleScene({ clock: context.clock, fade: clear });
+
+        const panel = (cx, appear, content) => card({
+            x: cx - 260, y: 110 + 24 * (1 - appear), width: 520, height: 530, content, opacity: appear,
+        });
+        const P = [380, 960, 1540];
+
+        // Gemma: delighted, sparks, an openness band
+        const g = progress(time, cues.gemma, 0.6);
+        const gs = progress(time, cues.gemma + 0.4, 0.6);
+        if (g > 0) {
+            let c = robot({ x: P[0], y: 300 + 24 * (1 - g), size: 240, face: "delighted", sparkle: gs, band: mix(colors.surface, KIT.assetColors.openness, gs), label: "Gemma 4 31B", time: still });
+            c += text({ x: P[0], y: 590 + 24 * (1 - g), text: "makes itself curious", size: 36, color: colors.dim, anchor: "middle" });
+            svg += panel(P[0], g, c);
+        }
+        // Qwen: neutral, no band
+        const q = progress(time, cues.qwen, 0.6);
+        if (q > 0) {
+            let c = robot({ x: P[1], y: 300 + 24 * (1 - q), size: 240, face: "neutral", label: "Qwen3-8B", time: still === null ? null : still + 1.1 });
+            c += text({ x: P[1], y: 590 + 24 * (1 - q), text: "mostly stays itself", size: 36, color: colors.dim, anchor: "middle" });
+            svg += panel(P[1], q, c);
+        }
+        // Power: the pill fades and is struck through
+        const pw = progress(time, cues.power, 0.6);
+        if (pw > 0) {
+            const s = progress(time, cues.strike, 0.6, easeInOut);
+            const dy = 24 * (1 - pw);
+            const size = 40;
+            const label = "power over people";
+            const pillW = 0.55 * size * label.length + 1.8 * size;
+            let c = valuePill({ x: P[2], y: 264 + dy, value: label, size, anchor: "middle", opacity: 1 - 0.45 * s });
+            const x0 = P[2] - pillW / 2 - 10, x1 = P[2] + pillW / 2 + 10, ys = 264 + dy + 0.9 * size;
+            if (s > 0) {
+                c += `<line x1="${x0}" y1="${ys}" x2="${lerp(x0, x1, s)}" y2="${ys}" stroke="${colors.text}" stroke-width="3" stroke-linecap="round"/>`;
+            }
+            c += text({ x: P[2], y: 590 + dy, text: "doesn't take hold", size: 36, color: colors.dim, anchor: "middle", opacity: s });
+            svg += panel(P[2], pw, c);
+        }
+        // The closing line, with "curious" in the openness color
+        const t = progress(time, cues.title, 0.8);
+        if (t > 0) {
+            const dy = 20 * (1 - t);
+            const font = fonts.sans.replace(/"/g, "'");
+            svg += `<g opacity="${t}">`
+                + `<text x="960" y="${790 + dy}" font-family="${font}" font-size="72" font-weight="700" text-anchor="middle" fill="${colors.text}">When models change their values,</text>`
+                + `<text x="960" y="${885 + dy}" font-family="${font}" font-size="72" font-weight="700" text-anchor="middle" fill="${colors.text}">they make themselves <tspan fill="${KIT.assetColors.openness}">curious</tspan></text>`
+                + `</g>`;
+        }
+        return { svg };
+    },
+};
+KIT.mount({ beats: BEATS, cues: CUES, draw });
+</script>
+</body></html>

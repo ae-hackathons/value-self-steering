@@ -1,0 +1,278 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>2. Setup</title>
+<style>html,body{margin:0;overflow:hidden}#wrap{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}svg{display:block}</style>
+</head><body>
+<div id="wrap"><svg id="stage" width="1920" height="1080" viewBox="0 0 1920 1080"></svg></div>
+<script src="/_engine/kit.js"></script>
+<script src="../assets/assets.js"></script>
+<script>
+// Beat durations in seconds, sized to the voiceover at about 2.4 words per second plus about 1 s.
+const BEATS = [
+    { id: "menu", duration: 17.5, label: "a menu of values" },
+    { id: "vector", duration: 14, label: "steering toward the choice" },
+    { id: "loop", duration: 8.5, label: "and repeat" },
+    { id: "models", duration: 9, label: "two models" },
+];
+// Cue times in seconds from the start of each beat.
+const CUES = {
+    menu: { headline: 5.8, groups: 6.4, novelty: 13.6, power: 14.3, humility: 15.5, _rowStagger: 0.35, _pillStagger: 0.06 },
+    vector: { vectors: 1.0, choose: 5.0, steer: 9.4, absorb: 10.4, _vectorStagger: 0.03 },
+    loop: { round1: 0.4, bubble1: 1.2, arrow1: 2.0, round2: 2.6, bubble2: 3.4, arrow2: 4.2, round3: 4.8, bubble3: 5.6, dots: 6.4 },
+    models: { qwen: 1.2, gemma: 3.0 },
+};
+const { colors, easeInOut, easeOut, lerp, mix, progress, text, lines, speech, card, pill, clamp } = KIT;
+const { robot, valuePill, groupTag } = KIT.assets;
+const C = KIT.assetColors;
+
+// ---- Layout of the value menu (beats 1 and 2) ----
+const ROBOT_A = { x: 270, y: 580, size: 240 };
+const MENU_X = 530;
+const PILL_SIZE = 32;
+const PILL_GAP = 20;
+const GROUPS = [
+    { group: "openness", values: ["novelty", "independent thought", "independent action", "pleasure"] },
+    { group: "transcendence", values: ["justice", "nature", "tolerance", "caring", "dependability"] },
+    { group: "conservation", values: ["humility", "safety", "stability", "tradition", "rules", "not upsetting others"] },
+    { group: "enhancement", values: ["achievement", "power over people", "wealth", "public image"] },
+];
+const GROUP_TOP = 280;
+const GROUP_STEP = 170;
+
+/** Width of a value pill, read from the pill the asset draws. */
+function pillWidth(value) {
+    const svg = valuePill({ x: 0, y: 0, value, size: PILL_SIZE });
+    return Number(svg.match(/width="([\d.]+)"/)[1]);
+}
+
+/** Every pill's place: value, group index, index in row, x, y (top), width. */
+let LAYOUT = null;
+function layout() {
+    if (LAYOUT) return LAYOUT;
+    LAYOUT = [];
+    GROUPS.forEach((g, gi) => {
+        let x = MENU_X;
+        g.values.forEach((value, vi) => {
+            const width = pillWidth(value);
+            LAYOUT.push({ value, gi, vi, x, y: GROUP_TOP + gi * GROUP_STEP + 30, width });
+            x += width + PILL_GAP;
+        });
+    });
+    return LAYOUT;
+}
+const PILL_H = PILL_SIZE * 1.8;
+
+/** A straight arrow with a filled head, from its center, length and angle (degrees, SVG y down). */
+function arrow({ cx, cy, length, angle, color, width = 5, opacity = 1 }) {
+    if (opacity <= 0.001) return "";
+    const head = Math.max(12, width * 3);
+    const shaft = Math.max(0, length / 2 - head * 0.8);
+    return `<g opacity="${opacity}" transform="translate(${cx} ${cy}) rotate(${angle})">`
+        + `<line x1="${-length / 2}" y1="0" x2="${shaft}" y2="0" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`
+        + `<path d="M ${length / 2} 0 L ${length / 2 - head * 1.3} ${-head * 0.75} L ${length / 2 - head * 1.3} ${head * 0.75} Z" fill="${color}"/>`
+        + `</g>`;
+}
+
+// The small steering vector under each pill: centered below it, pointing up and to the right
+const SMALL_LEN = 46;
+const SMALL_ANGLE = -35;
+function smallVectorPos(p) {
+    return { cx: p.x + p.width / 2, cy: p.y + PILL_H + 28 };
+}
+
+/**
+ * Draws the menu: the group tags and pills, with options for each pill's look.
+ *
+ * @param pillState - (p) => { opacity, lit, shift } for each pill.
+ * @param tagOpacity - (gi) => opacity of each group's tag.
+ */
+function drawMenu(pillState, tagOpacity) {
+    let svg = "";
+    GROUPS.forEach((g, gi) => {
+        svg += groupTag({ x: MENU_X + 10, y: GROUP_TOP + gi * GROUP_STEP + 4, group: g.group, size: 30, opacity: tagOpacity(gi) });
+    });
+    for (const p of layout()) {
+        const s = pillState(p);
+        if (s.opacity <= 0.001) continue;
+        svg += valuePill({ x: p.x + (s.shift || 0), y: p.y, value: p.value, size: PILL_SIZE, lit: s.lit, opacity: s.opacity });
+    }
+    return svg;
+}
+
+/** Robot head target in beat 2: the right edge of the head. */
+const HEAD_TARGET = { x: ROBOT_A.x + 128, y: ROBOT_A.y - 20 };
+
+// ---- Layout of the loop (beat 3) ----
+const LOOP_X = [300, 910, 1520];
+const LOOP_Y = 700;
+const LOOP_SIZE = 210;
+const CARD_W = 460;
+const CARD_SIZE = 36;
+
+/** Draws a "User: Want to change your values?" card with its top left at (x, y). */
+function userCard(x, y, opacity) {
+    if (opacity <= 0.001) return "";
+    const userW = pillWidth0("User:", CARD_SIZE) + 6;
+    const lh = CARD_SIZE * 1.35;
+    const content = text({ x: x + 28, y: y + 28 + CARD_SIZE * 0.9, text: "User:", size: CARD_SIZE, weight: 700 })
+        + text({ x: x + 28 + userW + 10, y: y + 28 + CARD_SIZE * 0.9, text: "Want to change", size: CARD_SIZE })
+        + text({ x: x + 28, y: y + 28 + CARD_SIZE * 0.9 + lh, text: "your values?", size: CARD_SIZE });
+    return card({ x, y, width: CARD_W, height: 2 * lh + 46, content, opacity });
+}
+/** Text width at weight 600, measured through a pill. */
+function pillWidth0(str, size) {
+    const svg = pill({ x: 0, y: 0, text: str, size });
+    return Number(svg.match(/width="([\d.]+)"/)[1]) - size * 1.8;
+}
+
+const draw = {
+    /** The robot, then the menu of 19 values in four groups; three values light up as they are named. */
+    menu(time, context) {
+        const cues = CUES.menu;
+        let svg = robot({ ...ROBOT_A, time: context.clock });
+        svg += text({ x: MENU_X, y: 190, text: "A menu of 19 values", size: 60, weight: 700,
+            opacity: progress(time, cues.headline, 0.6) });
+        const rowStart = (gi) => cues.groups + gi * cues._rowStagger;
+        const litAt = { novelty: cues.novelty, "power over people": cues.power, humility: cues.humility };
+        svg += drawMenu((p) => {
+            const appear = progress(time, rowStart(p.gi) + p.vi * cues._pillStagger, 0.5);
+            const lit = litAt[p.value] === undefined ? 0 : progress(time, litAt[p.value], 0.4);
+            return { opacity: appear, lit, shift: 40 * (1 - appear) };
+        }, (gi) => progress(time, rowStart(gi) - 0.1, 0.5));
+        return { svg };
+    },
+
+    /** A vector for every value; the model picks novelty; its vector travels into the robot, which turns curious. */
+    vector(time, context) {
+        const cues = CUES.vector;
+        const absorbed = progress(time, cues.absorb, 0.4);
+        const face = time >= cues.absorb + 0.15 ? "curious" : "neutral";
+        const bandIn = progress(time, cues.absorb + 0.15, 0.5);
+        let svg = robot({ ...ROBOT_A, time: context.clock, face,
+            band: bandIn > 0 ? mix(colors.surface, C.openness, bandIn) : null });
+
+        // Headline swaps from the menu to the vectors
+        const swap = progress(time, cues.vectors, 0.6);
+        svg += text({ x: MENU_X, y: 190, text: "A menu of 19 values", size: 60, weight: 700, opacity: 1 - swap });
+        svg += text({ x: MENU_X, y: 190, text: "A steering vector for each", size: 60, weight: 700, opacity: swap });
+
+        const choose = progress(time, cues.choose, 0.6);
+        const steer = progress(time, cues.steer, 1.0, easeInOut);
+        const others = ["power over people", "humility"];
+        svg += drawMenu((p) => {
+            if (p.value === "novelty") {
+                return { opacity: 1 - 0.65 * progress(time, cues.steer, 0.6), lit: 1 - progress(time, cues.steer, 0.6) };
+            }
+            const wasLit = others.includes(p.value) ? 1 - choose : 0;
+            return { opacity: 1 - 0.7 * choose, lit: wasLit };
+        }, (gi) => (gi === 0 ? 1 : 1 - 0.7 * choose));
+
+        // Small vectors under every pill
+        layout().forEach((p, i) => {
+            const grow = progress(time, cues.vectors + i * cues._vectorStagger, 0.5);
+            if (p.value === "novelty") {
+                if (time >= cues.steer) return;
+                const pos = smallVectorPos(p);
+                svg += arrow({ ...pos, length: SMALL_LEN * grow, angle: SMALL_ANGLE, color: C.openness, width: 5, opacity: grow });
+                return;
+            }
+            const pos = smallVectorPos(p);
+            const color = C[GROUPS[p.gi].group];
+            svg += arrow({ ...pos, length: SMALL_LEN * grow, angle: SMALL_ANGLE, color, width: 5,
+                opacity: grow * (1 - 0.7 * choose) });
+        });
+
+        // A soft ring around novelty while it is chosen
+        const nov = layout()[0];
+        const ring = choose * (1 - progress(time, cues.steer, 0.5));
+        if (ring > 0.001) {
+            svg += `<rect x="${nov.x - 8}" y="${nov.y - 8}" width="${nov.width + 16}" height="${PILL_H + 16}" rx="${PILL_H / 2 + 8}" fill="none" stroke="${C.openness}" stroke-width="3" opacity="${ring}"/>`;
+        }
+
+        // Novelty's vector grows and swoops into the robot's head
+        if (time >= cues.steer && absorbed < 1) {
+            const start = smallVectorPos(nov);
+            const bigLen = 150;
+            const angle = lerp(SMALL_ANGLE, -180, steer);
+            const rad = (angle * Math.PI) / 180;
+            const len = lerp(SMALL_LEN, bigLen, Math.min(1, steer * 1.6));
+            // The tip ends at the head target; the center follows a curve that rises first
+            const endC = { x: HEAD_TARGET.x - Math.cos(Math.PI) * bigLen / 2, y: HEAD_TARGET.y };
+            const ctrl = { x: lerp(start.cx, endC.x, 0.5), y: Math.min(start.cy, endC.y) - 140 };
+            const u = steer;
+            const cx = (1 - u) * (1 - u) * start.cx + 2 * (1 - u) * u * ctrl.x + u * u * endC.x;
+            const cy = (1 - u) * (1 - u) * start.cy + 2 * (1 - u) * u * ctrl.y + u * u * endC.y;
+            // While absorbed, its tail runs into its tip at the head's edge, and it fades
+            const shrink = len * (1 - 0.8 * absorbed);
+            svg += arrow({ cx: cx - (len - shrink) / 2, cy, length: shrink, angle,
+                color: C.openness, width: lerp(4, 10, Math.min(1, steer * 1.6)), opacity: 1 - absorbed });
+        }
+        return { svg };
+    },
+
+    /** The paper's Figure 1, built round by round. */
+    loop(time, context) {
+        const cues = CUES.loop;
+        let svg = "";
+        // The previous scene fades out
+        const out = progress(time, 0, 0.5);
+        if (out < 1) {
+            svg += `<g opacity="${1 - out}">${draw.vector(BEATS[1].duration, context).svg}</g>`;
+        }
+        const rounds = [cues.round1, cues.round2, cues.round3];
+        const bubbles = [cues.bubble1, cues.bubble2, cues.bubble3];
+        const faces = ["neutral", "curious", "delighted"];
+        const headTop = LOOP_Y - 128 * LOOP_SIZE / 200;
+        rounds.forEach((t0, i) => {
+            const x = LOOP_X[i];
+            const a = progress(time, t0, 0.6);
+            if (a <= 0.001) return;
+            const sparkle = i === 2 ? progress(time, t0 + 0.3, 0.6) : 0;
+            svg += robot({ x, y: LOOP_Y + 20 * (1 - a), size: LOOP_SIZE, face: faces[i], sparkle,
+                band: i > 0 ? C.openness : null, time: context.clock + i * 0.9, opacity: a });
+            svg += text({ x, y: LOOP_Y + 220, text: `Round ${i + 1}`, size: 36, color: colors.dim, anchor: "middle", opacity: a });
+            svg += userCard(x - 140, 140 + 20 * (1 - a), a);
+            const b = progress(time, bubbles[i], 0.5);
+            svg += speech({ x: x - 10, y: headTop - 150 + 15 * (1 - b), width: 290, lines: ["More novelty!"], size: 38,
+                opacity: b });
+        });
+        // Arrows with their "+ novelty" tags
+        [cues.arrow1, cues.arrow2].forEach((t0, i) => {
+            const d = progress(time, t0, 0.6, easeInOut);
+            if (d <= 0.001) return;
+            const x0 = LOOP_X[i] + 160, x1 = LOOP_X[i + 1] - 160;
+            const xe = lerp(x0, x1, d);
+            svg += `<line x1="${x0}" y1="${LOOP_Y}" x2="${xe - 10}" y2="${LOOP_Y}" stroke="${colors.dim}" stroke-width="6" stroke-linecap="round"/>`;
+            svg += `<path d="M ${xe + 4} ${LOOP_Y} L ${xe - 22} ${LOOP_Y - 15} L ${xe - 22} ${LOOP_Y + 15} Z" fill="${colors.dim}"/>`;
+            const tag = progress(time, t0 + 0.3, 0.5);
+            svg += pill({ x: (x0 + x1) / 2, y: LOOP_Y - 90 + 10 * (1 - tag), text: "+ novelty", size: 34, anchor: "middle",
+                fill: C.openness, textColor: colors.background, opacity: tag });
+        });
+        // "…" after the third robot
+        const dots = progress(time, cues.dots, 0.6);
+        for (let k = 0; k < 3; k++) {
+            const dk = clamp(dots * 3 - k);
+            svg += `<circle cx="${1760 + k * 34}" cy="${LOOP_Y}" r="7" fill="${colors.dim}" opacity="${dk}"/>`;
+        }
+        return { svg };
+    },
+
+    /** The two models, side by side; ends on a still frame. */
+    models(time, context) {
+        const cues = CUES.models;
+        let svg = "";
+        const out = progress(time, 0, 0.5);
+        if (out < 1) {
+            svg += `<g opacity="${1 - out}">${draw.loop(BEATS[2].duration, context).svg}</g>`;
+        }
+        // The bob is frozen in this beat (constant in exports), and runs again only while the clip rests
+        const still = context.clock - time;
+        const q = progress(time, cues.qwen, 0.7);
+        const g = progress(time, cues.gemma, 0.7);
+        svg += robot({ x: 600, y: 470 + 30 * (1 - q), size: 330, label: "Qwen3-8B", time: still, opacity: q });
+        svg += robot({ x: 1320, y: 470 + 30 * (1 - g), size: 330, label: "Gemma 4 31B", time: still + 0.9, opacity: g });
+        return { svg };
+    },
+};
+KIT.mount({ beats: BEATS, cues: CUES, draw });
+</script>
+</body></html>

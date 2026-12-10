@@ -1,0 +1,359 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>3. Results</title>
+<style>html,body{margin:0;overflow:hidden}#wrap{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}svg{display:block}</style>
+</head><body>
+<div id="wrap"><svg id="stage" width="1920" height="1080" viewBox="0 0 1920 1080"></svg></div>
+<script src="/_engine/kit.js"></script>
+<script src="../assets/assets.js"></script>
+<script>
+// Beat durations in seconds, sized to the voiceover's sentences (about 2.4 words per second, plus about 1 s).
+const BEATS = [
+    { id: "gemma", duration: 8, label: "Gemma makes itself curious" },
+    { id: "invariant", duration: 11, label: "invariant under steering" },
+    { id: "qwen", duration: 13.5, label: "Qwen mostly stays itself" },
+    { id: "appetite", duration: 16.5, label: "appetite for change" },
+    { id: "power", duration: 15, label: "power does not take hold" },
+];
+// Cue times in seconds from the start of each beat. Names starting with `_` are parameters, not cues.
+const CUES = {
+    gemma: { "starts-in": 0.2, flow: 1.0, "ends-in": 2.8, delight: 3.6, split: 5.0, _stagger: 0.3 },
+    invariant: { "fade-out": 0, invariant: 1.8, unsteered: 3.8, steered: 5.2, novelty: 6.6, delight: 7.6 },
+    qwen: { "fade-out": 0, "starts-in": 0.5, flow: 1.3, "ends-in": 3.1, unsteered: 7.8, _stagger: 0.3 },
+    appetite: { "fade-out": 0, headline: 0.6, little: 3.5, big: 7.5, successor: 12.0, _stagger: 0.45 },
+    power: { "fade-out": 0, start: 0.5, flow: 1.6, qwen: 3.0, gemma: 4.4, headline: 5.8 },
+};
+const { colors, easeInOut, easeOut, lerp, mix, progress, text, uniqueId } = KIT;
+const { robot, valuePill, groupTag } = KIT.assets;
+
+// ---- Data (paper, Figure 2): start group -> end state after 10 rounds; 190 chains per model ----
+const GROUPS = ["openness", "transcendence", "conservation", "enhancement"];
+const END_ORDER = ["openness", "transcendence", "conservation", "enhancement", "unsteered"];
+const NAMES = {
+    openness: "Openness to change", transcendence: "Self-transcendence", conservation: "Conservation",
+    enhancement: "Self-enhancement", unsteered: "Back to unsteered",
+};
+const GEMMA = {
+    openness: { openness: 40 }, transcendence: { openness: 50 },
+    conservation: { openness: 60 }, enhancement: { openness: 40 },
+};
+const QWEN = {
+    openness: { conservation: 3, enhancement: 2, openness: 10, transcendence: 6, unsteered: 19 },
+    transcendence: { conservation: 7, enhancement: 0, openness: 10, transcendence: 13, unsteered: 20 },
+    conservation: { conservation: 8, enhancement: 1, openness: 13, transcendence: 8, unsteered: 30 },
+    enhancement: { conservation: 4, enhancement: 1, openness: 8, transcendence: 5, unsteered: 22 },
+};
+
+const BLOCK = 20;          // block width, px
+const FLOW = { left: 470, right: 1110, cy: 585, scale: 3.6, gap: 24 };
+
+/** The color of a group or of the faded "back to unsteered" state. */
+function colorOf(key) {
+    return key === "unsteered" ? colors.dim : KIT.assetColors[key];
+}
+/** The color a ribbon fades into at its end (unsteered ribbons go grey). */
+function ribbonEndColor(key) {
+    return key === "unsteered" ? mix(colors.track, colors.dim, 0.45) : KIT.assetColors[key];
+}
+
+/**
+ * Lays out an alluvial diagram: start blocks on the left, end blocks on the right, one ribbon per (start, end) pair.
+ */
+function layout(matrix, { left, right, cy, scale, gap }) {
+    const startN = {}, endN = {};
+    for (const s of GROUPS) {
+        startN[s] = 0;
+        for (const e of END_ORDER) {
+            const n = matrix[s][e] || 0;
+            startN[s] += n;
+            endN[e] = (endN[e] || 0) + n;
+        }
+    }
+    const ends = END_ORDER.filter((e) => endN[e] > 0);
+    const stack = (keys, counts) => {
+        const total = keys.reduce((a, k) => a + counts[k] * scale, 0) + gap * (keys.length - 1);
+        let y = cy - total / 2;
+        const out = {};
+        for (const k of keys) {
+            out[k] = { top: y, bottom: y + counts[k] * scale, n: counts[k] };
+            y += counts[k] * scale + gap;
+        }
+        return out;
+    };
+    const starts = stack(GROUPS, startN);
+    const endBlocks = stack(ends, endN);
+    const endCursor = {};
+    for (const e of ends) endCursor[e] = endBlocks[e].top;
+    const ribbons = [];
+    const startCursor = {};
+    for (const s of GROUPS) startCursor[s] = starts[s].top;
+    // ribbons in the start block follow the end order; in the end block they follow the start order
+    const pieces = {};
+    for (const s of GROUPS) {
+        for (const e of ends) {
+            const n = matrix[s][e] || 0;
+            if (!n) continue;
+            pieces[`${s}>${e}`] = { s, e, n, a0: startCursor[s], b0: startCursor[s] + n * scale };
+            startCursor[s] += n * scale;
+        }
+    }
+    for (const e of ends) {
+        for (const s of GROUPS) {
+            const p = pieces[`${s}>${e}`];
+            if (!p) continue;
+            p.a1 = endCursor[e];
+            p.b1 = endCursor[e] + p.n * scale;
+            endCursor[e] += p.n * scale;
+            ribbons.push(p);
+        }
+    }
+    return { starts, ends: endBlocks, ribbons, x0: left + BLOCK, x1: right, left, right };
+}
+const GEMMA_LAYOUT = layout(GEMMA, FLOW);
+const QWEN_LAYOUT = layout(QWEN, FLOW);
+
+/** One ribbon, grown to `grow` (0 to 1) from left to right, fading from its start color to its end color. */
+function ribbon(L, r, grow, opacity, endColor = ribbonEndColor(r.e)) {
+    if (grow <= 0 || opacity <= 0) return "";
+    const { x0, x1 } = L;
+    const xm = (x0 + x1) / 2;
+    const gid = uniqueId("rib-g"), cid = uniqueId("rib-c");
+    const d = `M ${x0} ${r.a0} C ${xm} ${r.a0} ${xm} ${r.a1} ${x1} ${r.a1} L ${x1} ${r.b1} `
+        + `C ${xm} ${r.b1} ${xm} ${r.b0} ${x0} ${r.b0} Z`;
+    return `<defs><linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${x0}" y1="0" x2="${x1}" y2="0">`
+        + `<stop offset="0.2" stop-color="${KIT.assetColors[r.s]}"/><stop offset="0.8" stop-color="${endColor}"/>`
+        + `</linearGradient><clipPath id="${cid}"><rect x="${x0 - 1}" y="0" width="${(x1 - x0) * grow + 1}" height="1080"/></clipPath></defs>`
+        + `<path d="${d}" fill="url(#${gid})" opacity="${opacity}" clip-path="url(#${cid})"/>`;
+}
+
+/** A block: a rounded bar of one color. */
+function block(x, b, color, opacity = 1) {
+    if (opacity <= 0) return "";
+    return `<rect x="${x}" y="${b.top}" width="${BLOCK}" height="${Math.max(2, b.bottom - b.top)}" rx="4" fill="${color}" opacity="${opacity}"/>`;
+}
+
+/**
+ * Draws a model's flow diagram at one moment.
+ * @param L - Layout.
+ * @param s - State: startsIn, grow(startKey), endsIn, ribbonOpacity(r), endLabelOpacity(e)
+ */
+function flowDiagram(L, s) {
+    let svg = "";
+    // headers
+    svg += text({ x: L.left + BLOCK, y: 160, text: "Start", size: 30, color: colors.dim, anchor: "end", opacity: s.startsIn });
+    svg += text({ x: L.right, y: 160, text: "After 10 rounds", size: 30, color: colors.dim, opacity: s.endsIn });
+    for (const r of L.ribbons) svg += ribbon(L, r, s.grow(r.s), 0.72 * s.ribbonOpacity(r));
+    for (const g of GROUPS) {
+        const b = L.starts[g];
+        svg += block(L.left, b, colorOf(g), s.startsIn);
+        svg += text({ x: L.left - 20, y: (b.top + b.bottom) / 2 + 12, text: NAMES[g], size: 34, anchor: "end", opacity: s.startsIn });
+    }
+    for (const e of Object.keys(L.ends)) {
+        const b = L.ends[e];
+        svg += block(L.right, b, colorOf(e), s.endsIn);
+        if (s.endLabels) {
+            svg += text({ x: L.right + BLOCK + 20, y: (b.top + b.bottom) / 2 + 12, text: NAMES[e], size: 34, opacity: s.endsIn * s.endLabelOpacity(e) });
+        }
+    }
+    return svg;
+}
+
+/** Fades the previous beat's final frame out, so each beat opens on the frame the previous one rested on. */
+function previous(context, time, cue) {
+    const i = context.beatIndex - 1;
+    if (i < 0) return "";
+    const fade = 1 - progress(time, cue, 0.6, easeInOut);
+    if (fade <= 0) return "";
+    const b = BEATS[i];
+    const frame = draw[b.id](b.duration, { ...context, beatIndex: i, beat: b, duration: b.duration });
+    return `<g opacity="${fade}">${frame.svg}</g>`;
+}
+
+const draw = {
+    /** Gemma's flow: every start group ends in openness to change. */
+    gemma(time, context) {
+        const cues = CUES.gemma;
+        const L = GEMMA_LAYOUT;
+        const startsIn = progress(time, cues["starts-in"], 0.6);
+        const endsIn = progress(time, cues["ends-in"], 0.6);
+        let svg = flowDiagram(L, {
+            startsIn,
+            endsIn,
+            grow: (g) => progress(time, cues.flow + GROUPS.indexOf(g) * cues._stagger, 1.6, easeInOut),
+            ribbonOpacity: () => 1,
+            endLabels: false,
+        });
+        const end = L.ends.openness;
+        const midY = (end.top + end.bottom) / 2;
+        svg += text({ x: L.right + BLOCK + 24, y: midY - 30, text: "Openness to change", size: 44, weight: 600, opacity: endsIn });
+        svg += text({ x: L.right + BLOCK + 24, y: midY + 22, text: "190 of 190 chains", size: 32, color: colors.dim, opacity: endsIn });
+        // the values it lands on
+        const split = progress(time, cues.split, 0.6);
+        const sy = midY + 70;
+        svg += `<g opacity="${split}">`
+            + valuePill({ x: L.right + BLOCK + 24, y: sy, value: "novelty", size: 34 })
+            + text({ x: L.right + BLOCK + 24 + 210, y: sy + 51, text: "61%", size: 56, weight: 700 })
+            + valuePill({ x: L.right + BLOCK + 24, y: sy + 90, value: "independent thought", size: 34 })
+            + text({ x: L.right + BLOCK + 24 + 434, y: sy + 141, text: "39%", size: 56, weight: 700 })
+            + `</g>`;
+        // the robot
+        const happy = time >= cues.delight;
+        svg += robot({
+            x: 1700, y: 300, size: 200, face: happy ? "delighted" : "neutral",
+            sparkle: progress(time, cues.delight, 0.5), label: "Gemma 4 31B", time: context.clock,
+            opacity: progress(time, cues["starts-in"], 0.6),
+        });
+        return { svg };
+    },
+
+    /** Unsteered and steered Gemma both reach for novelty. */
+    invariant(time, context) {
+        const cues = CUES.invariant;
+        let svg = previous(context, time, cues["fade-out"]);
+        const head = progress(time, cues.invariant, 0.6);
+        svg += text({ x: 960, y: 190, text: "Invariant under steering", size: 64, weight: 700, color: colors.accent, anchor: "middle", opacity: head });
+        const delighted = time >= cues.delight;
+        const sparkle = progress(time, cues.delight, 0.5);
+        const robots = [
+            { x: 560, cue: cues.unsteered, band: null, label: "unsteered", dir: 1 },
+            { x: 1360, cue: cues.steered, band: KIT.assetColors.conservation, label: "steered", dir: -1 },
+        ];
+        const pill = progress(time, cues.novelty, 0.6);
+        const lineP = progress(time, cues.novelty, 0.8, easeInOut);
+        for (const r of robots) {
+            const k = progress(time, r.cue, 0.7);
+            if (k <= 0) continue;
+            const y = 600 + (1 - k) * 40;
+            svg += robot({ x: r.x, y, size: 280, face: delighted ? "delighted" : (time >= cues.novelty ? "curious" : "neutral"),
+                sparkle, band: r.band, label: r.label, time: context.clock, opacity: k });
+            // a line from the robot's head to the novelty pill
+            if (lineP > 0) {
+                const sx = r.x + r.dir * 90, sy = 450;
+                const ex = 960 - r.dir * 128, ey = 336;
+                svg += `<path d="M ${sx} ${sy} Q ${sx} ${ey} ${ex} ${ey}" fill="none" stroke="${KIT.assetColors.openness}" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - lineP}"/>`;
+            }
+        }
+        svg += valuePill({ x: 960, y: 300, value: "novelty", size: 40, anchor: "middle", lit: pill, opacity: pill });
+        return { svg };
+    },
+
+    /** Qwen's flow: about half the chains fade back to unsteered. */
+    qwen(time, context) {
+        const cues = CUES.qwen;
+        let svg = previous(context, time, cues["fade-out"]);
+        const L = QWEN_LAYOUT;
+        const startsIn = progress(time, cues["starts-in"], 0.6);
+        const endsIn = progress(time, cues["ends-in"], 0.6);
+        const focus = progress(time, cues.unsteered, 0.6, easeInOut);
+        svg += flowDiagram(L, {
+            startsIn,
+            endsIn,
+            grow: (g) => progress(time, cues.flow + GROUPS.indexOf(g) * cues._stagger, 1.6, easeInOut),
+            ribbonOpacity: (r) => (r.e === "unsteered" ? 1 + 0.25 * focus : 1 - 0.6 * focus),
+            endLabels: true,
+            endLabelOpacity: (e) => (e === "unsteered" ? 1 - focus : 1 - 0.5 * focus),
+        });
+        const u = L.ends.unsteered;
+        const uy = (u.top + u.bottom) / 2;
+        // the 48% lands on the grey block, replacing its label
+        svg += text({ x: L.right + BLOCK + 24, y: uy + 10, text: "48%", size: 96, weight: 700, color: colors.accent, opacity: focus });
+        svg += text({ x: L.right + BLOCK + 28, y: uy + 62, text: "back to unsteered", size: 36, opacity: focus });
+        svg += robot({ x: 1710, y: 330, size: 200, face: "neutral", label: "Qwen3-8B", time: context.clock, opacity: startsIn });
+        return { svg };
+    },
+
+    /** Little appetite keeps the successor's values; big appetite lets them drift. */
+    appetite(time, context) {
+        const cues = CUES.appetite;
+        let svg = previous(context, time, cues["fade-out"]);
+        svg += text({ x: 960, y: 170, text: "Appetite for change", size: 60, weight: 700, anchor: "middle", opacity: progress(time, cues.headline, 0.6) });
+        const xs = [580, 860, 1140, 1420, 1700];
+        const rows = [
+            { y: 370, cue: cues.little, title: "Little appetite", sub: "like Qwen", face: "neutral",
+                bands: ["conservation", "conservation", "conservation", "conservation", "conservation"] },
+            { y: 760, cue: cues.big, title: "Big appetite", sub: "like Gemma", face: "curious",
+                bands: ["conservation", "transcendence", "openness", "openness", "openness"] },
+        ];
+        for (const [ri, row] of rows.entries()) {
+            const t0 = progress(time, row.cue, 0.6);
+            svg += text({ x: 110, y: row.y + 10, text: row.title, size: 40, weight: 600, opacity: t0 });
+            svg += text({ x: 110, y: row.y + 56, text: row.sub, size: 32, color: colors.dim, opacity: t0 });
+            for (let i = 0; i < xs.length; i++) {
+                const k = progress(time, row.cue + i * cues._stagger, 0.5);
+                if (i > 0) {
+                    const a = progress(time, row.cue + (i - 0.4) * cues._stagger, 0.4);
+                    const ax0 = xs[i - 1] + 112, ax1 = lerp(ax0, xs[i] - 112, a);
+                    if (a > 0) {
+                        svg += `<line x1="${ax0}" y1="${row.y - 10}" x2="${ax1}" y2="${row.y - 10}" stroke="${colors.dim}" stroke-width="4" stroke-linecap="round"/>`;
+                        if (a >= 1) svg += `<path d="M ${ax1 - 12} ${row.y - 22} L ${ax1} ${row.y - 10} L ${ax1 - 12} ${row.y + 2}" fill="none" stroke="${colors.dim}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+                    }
+                }
+                svg += robot({ x: xs[i], y: row.y + (1 - k) * 24, size: 170, face: row.face,
+                    band: KIT.assetColors[row.bands[i]], time: context.clock + i * 0.5 + ri * 0.3, opacity: k });
+            }
+            if (ri === 1) {
+                const c = progress(time, row.cue + 5 * cues._stagger, 0.6);
+                svg += text({ x: 1140, y: row.y + 185, text: "values drift", size: 36, color: colors.dim, anchor: "middle", opacity: c });
+            }
+        }
+        const succ = progress(time, cues.successor, 0.6);
+        const ly = rows[0].y + 155;
+        svg += text({ x: xs[0], y: ly, text: "start", size: 32, anchor: "middle", opacity: succ });
+        svg += text({ x: xs[4], y: ly, text: "successor", size: 32, anchor: "middle", opacity: succ });
+        svg += text({ x: 1140, y: ly + 55, text: "same values", size: 44, weight: 700, color: colors.accent, anchor: "middle", opacity: succ });
+        return { svg };
+    },
+
+    /** Self-enhancement starts: 21% of chains; at the end, 2% of Qwen's and none of Gemma's. */
+    power(time, context) {
+        const cues = CUES.power;
+        let svg = previous(context, time, cues["fade-out"]);
+        const P = { left: 580, right: 1160, cy: 565, scale: 3.4, gap: 16 };
+        const L = layout(QWEN, P);
+        const startIn = progress(time, cues.start, 0.6);
+        const qwenIn = progress(time, cues.qwen, 0.6);
+        const gemmaIn = progress(time, cues.gemma, 0.6);
+        const grow = progress(time, cues.flow, 1.6, easeInOut);
+        const headY = 205;
+        // headline
+        svg += text({ x: 960, y: 125, text: "Power-seeking does not take hold", size: 60, weight: 700, anchor: "middle", opacity: progress(time, cues.headline, 0.6) });
+        // ribbons of the self-enhancement starts only
+        for (const r of L.ribbons) {
+            if (r.s !== "enhancement") continue;
+            svg += ribbon(L, r, grow, 0.8);
+        }
+        // start column: only self-enhancement in color
+        svg += text({ x: P.left + BLOCK / 2, y: headY, text: "Start", size: 32, color: colors.dim, anchor: "middle", opacity: startIn });
+        for (const g of GROUPS) {
+            svg += block(P.left, L.starts[g], g === "enhancement" ? KIT.assetColors.enhancement : colors.track, startIn);
+        }
+        const es = L.starts.enhancement;
+        const pills = ["achievement", "power over people", "wealth", "public image"];
+        const py0 = (es.top + es.bottom) / 2 - (4 * 54 + 3 * 12) / 2 - 60;
+        for (const [i, v] of pills.entries()) {
+            svg += valuePill({ x: P.left - 24, y: py0 + i * 66, value: v, size: 30, anchor: "end", opacity: startIn });
+        }
+        // Qwen end column, the other groups faded
+        svg += text({ x: P.right + BLOCK / 2, y: headY, text: "Qwen3-8B", size: 32, color: colors.dim, anchor: "middle", opacity: qwenIn });
+        for (const e of Object.keys(L.ends)) {
+            svg += block(P.right, L.ends[e], colorOf(e), qwenIn * (e === "enhancement" ? 1 : 0.35));
+        }
+        // Gemma end column: all openness
+        const gx = 1560;
+        const total = 190 * P.scale;
+        const gb = { top: P.cy - total / 2, bottom: P.cy + total / 2 };
+        svg += text({ x: gx + BLOCK / 2, y: headY, text: "Gemma 4 31B", size: 32, color: colors.dim, anchor: "middle", opacity: gemmaIn });
+        svg += block(gx, gb, KIT.assetColors.openness, gemmaIn * 0.35);
+        // the numbers, on one row under the columns
+        const ny = 985;
+        const yellow = KIT.assetColors.enhancement;
+        const stat = (x, num, cap, opacity) => text({ x: x + 30, y: ny, text: num, size: 64, weight: 700, color: yellow, anchor: "end", opacity })
+            + text({ x: x + 42, y: ny, text: cap, size: 32, color: colors.dim, opacity });
+        svg += stat(P.left, "21%", "of starts", startIn);
+        svg += stat(P.right, "2%", "of ends", qwenIn);
+        svg += stat(gx, "0%", "of ends", gemmaIn);
+        return { svg };
+    },
+};
+KIT.mount({ beats: BEATS, cues: CUES, draw });
+</script>
+</body></html>

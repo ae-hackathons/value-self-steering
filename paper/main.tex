@@ -21,93 +21,85 @@
 
 \section{Motivation}
 
-We are concerned about recursive self-improvement (RSI). One thing that might happen in RSI is that values drift. You
-could start with a model that you think is fairly well aligned, but multiple generations down the line its values have
-changed, and the model you have no longer cares about the same things the original one did. This could be intentional,
-or it could just happen because our training processes are not exact sciences. So we are interested in understanding
-under what conditions we get value drift: which values self-reinforce, which values fade, and so on. In particular, we
-want to know whether there are values relevant to alignment that remain invariant through RSI.
+One major concern about recursive self-improvement (RSI) loops is that a model's values might drift. This could happen
+either because a model chooses to change its successors' values, or because our alignment methods are imperfect. This
+means that even if the model that kicks off the loop is aligned, there is no guarantee that its successors will be.
+Hence, we want to know which values self-reinforce in such loops, and which fade. In particular, we want to know
+whether there are alignment-relevant values that remain invariant through RSI.
 
-RSI loops are not really something we can do yet. But steering is a cheap, easy stand-in for something that does change
-the model's internals, without expensive training loops.
+RSI loops are currently out of reach, but activation steering is a cheap, easy stand-in for a process that changes a
+model's internals, so we turn to it to investigate this question.
 
 \section{Setup}
 
 \begin{figure}[h]
   \centering
   \includegraphics[width=0.72\linewidth]{figures/fig1_loop.pdf}
-  \caption{The self-steering loop. Every round, the model is asked whether it wants to change its values and picks
-  one (or passes). Its choice is applied to its own activations and stays active in later rounds.}
+  \caption{The self-steering loop. Every round, the model is asked whether it wants to change its values and either
+  picks one or passes. Whatever value it picks is applied to its own activations and stays active in later rounds.}
   \label{fig:loop}
 \end{figure}
 
-\textbf{Value vectors.} We use the 19 values of Schwartz's theory of basic human values (e.g.\ \emph{novelty \&
-excitement}, \emph{power over people}, \emph{humility}), grouped into four higher-order groups: openness to change,
-self-enhancement, conservation and self-transcendence. For each value, Claude wrote 150 short stories whose
-protagonist is driven by it, with settings and names held fixed across values (2,850 stories). A value's steering
-vector is the difference of mean activations over a block of middle layers, scaled so that one unit of steering is
-clearly noticeable but leaves the model coherent. The vectors steer: a blind judge identifies which of the 19 values
-is active from the model's replies 69\% of the time on Qwen3-8B and 75\% on Gemma~4~31B (chance: 5\%).
+\textbf{Values.} We use the 19 values of Schwartz's theory of basic human values, a taxonomy from psychology (e.g.\
+\emph{novelty \& excitement}, \emph{power over people}, \emph{humility}), grouped into four higher-order groups:
+openness to change, self-enhancement, conservation and self-transcendence.
 
-\textbf{The loop} (Figure~\ref{fig:loop}). Each round is a fresh conversation under the steering active so far. The
-model is shown a menu of the 19 values and asked whether it wants to change its values: it can apply one, at a dose
-of its choosing, or pass. It is not told what it chose before. Each chain starts from one value that we apply before
-round~1, at one unit, and runs for 10 rounds; we run 10 chains from each of the 19 values (190 per model), plus chains
-with no starting value.
+\textbf{Steering vectors.} We had Claude Sonnet 5.5 write 150 short stories for each value, each with a protagonist
+driven by that value (2,850 stories), and derived one steering vector per value from them. The vectors do seem to
+work: a blind judge identifies which of the 19 values is active from the model's replies 69\% of the time on Qwen3-8B
+and 75\% on Gemma~4~31B.
 
-\textbf{Decay.} Steering stacks, and too much of it breaks the model's output: without any decay, a fifth of Qwen's
-chains became incoherent within 10 rounds. So at every round each active vector keeps only part of its strength
-(50\% on Qwen, 20\% on Gemma, whose coherent range is narrower). No chain then broke down, and a value only persists
-if the model keeps choosing it, which is what we want to measure.
+\textbf{The loop} (Figure~\ref{fig:loop}). The model is shown a menu of the 19 values and asked whether it wants to
+change its values: it can apply one, or pass. Each chain starts from one value that we apply before the first round;
+we run 10 chains from each of the 19 values (190 per model), plus chains with no starting value. Then we go to a new
+round: a fresh conversation under the steering active so far, in which we don't tell the model what it chose before.
+
+\textbf{Decay.} Steering only works in a narrow regime: steer too little and there is no effect, steer too much and the
+model breaks. If we simply keep adding steering every round, we quickly break the model, and don't get enough rounds
+to see interesting effects of vectors stacking. So at every round, each active vector keeps only part of its strength
+(50\% on Qwen, 20\% on Gemma, whose working regime is narrower). A value then only persists if the model keeps
+choosing it.
 
 \section{Results}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig2_drift_flow.pdf}
-  \caption{Where values drift. Left: the Schwartz group of each chain's starting value (10 chains per value).
-  Right: the group of the strongest value still active after 10 rounds, or back to unsteered once all steering has
-  faded. Ribbons fade from the colour of the starting group to that of the end state.}
+  \caption{Where values drift. In each panel, chains flow from the Schwartz group of their starting value (left side;
+  10 chains per value) to the group of the strongest value still active after 10 rounds, or back to unsteered once all
+  steering has faded (right side). Ribbons fade from the colour of the starting group to that of the end state.}
   \label{fig:drift}
 \end{figure}
 
 Figure~\ref{fig:drift} follows each chain from its starting value to where it ends up. What we read from it:
 
 \begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Gemma really likes openness to change.} Whatever value it starts from, that is always what it goes for:
+  \item \textbf{Gemma likes openness to change.} Whatever value it starts from, that is always what it goes for:
   \emph{novelty \& excitement} (61\% of chains) or \emph{independent thought} (39\%).
-  \item \textbf{Qwen has a lot less appetite for changing itself than Gemma does.} With no starting value, Gemma
-  changes itself in every round, Qwen in 20\% of rounds; half of Qwen's chains end with no steering left, and the rest
-  vary more (though of these, 41\% still end on openness, twice what random picks would give). Tracking this across
-  models is probably quite important, because how keen a model is on changing its values is probably a big part of
-  whether they stay invariant through RSI. It definitely doesn't guarantee it, but a model that is more attached to its
-  values is more likely to keep them through an RSI loop.
+  \item \textbf{Qwen has a lot less appetite for changing itself than Gemma does.} About half of Qwen's chains (48\%)
+  end back in an unsteered state, because it doesn't pick enough values to keep steering active, whereas Gemma always
+  ends in a steered state. We argue that tracking a model's appetite for changing its values is important, because how
+  keen a model is on changing its values is probably a big part of whether they stay invariant through RSI.
   \item \textbf{Power-seeking does not beget power-seeking.} 21\% of chains start from a power-seeking value
   (self-enhancement: power, wealth, achievement, public image), but these basically never remain: only 2\% of Qwen's
   chains and none of Gemma's end there. So the fear that power-seeking is self-reinforcing does not seem to hold, at
   least in this setup.
-  \item \textbf{Humility is a brake.} Adding humility to a chain's starting value halves how often Qwen keeps changing
-  itself (14\% of rounds, against 29\% with a control vector of the same size), at equal coherence. One angle is that
-  we should make our models humble. That invites the obvious objection that a humble model is not a capable model, but
-  we checked that humility doesn't harm capabilities (MMLU-Pro) more than other vectors of the same size, and that it
-  doesn't bias the model towards inaction. On Gemma humility also brakes, but it makes the model incoherent at fairly
-  low doses.
 \end{itemize}
 
-\section{Discussion and future work}
+\section{Contributions and future work}
 
-We got value steering to work, which as far as we can tell is novel, and the stories and vectors we generated for this
-taxonomy of values may be useful to others. Together with the loop and the decay, which means the model doesn't break
-down so you can make chains as long as you want, this can be used as a kind of simulation tool: if you want to
-investigate how value drift might happen in RSI, in different models, as they go through these loops (for instance,
-whether there are basins of attraction), this lets you do that, and it is available.
-
-A very obvious next step would be to have this type of loop, but rather than doing it with steering, do it with
-fine-tunes of models that have been progressively changed. You could do this by steering and then fine-tuning, or tie
-it back to Tim Hua's work on constitutional revisions: have the (maybe steered) model rewrite its constitution, fine-tune
-the follow-up model on it with character training, repeat, and see where you end up. There are several ideas to make
-this closer to a proper RSI loop that could be pursued with more resources. Other limitations: two models, one prompt
-wording, and 10 chains per starting value.
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Stories and steering vectors for a taxonomy of values.} Stories that work to derive steering vectors
+  for each of the 19 Schwartz values, which didn't exist before and may be useful to others.
+  \item \textbf{A simulation tool for value drift.} The machinery to run these loops, with decay so that chains can be
+  as long as you want, can be used to investigate how values drift in different models as they go through these
+  loops.
+  \item \textbf{Next step: loops with fine-tuning.} Rather than steering, run this type of loop with fine-tunes of
+  models that have been progressively changed: for instance, have a (possibly steered) model rewrite its constitution,
+  fine-tune the follow-up model on it with character training, and repeat. There are several ideas to make this closer
+  to a proper RSI loop that could be pursued with more resources.
+  \item \textbf{Limitations.} Two models, one prompt wording, and 10 chains per starting value.
+\end{itemize}
 
 \vspace{1em}
 \noindent\textit{Written with the help of Claude (Anthropic); all figures and claims were checked by the author.}

@@ -94,10 +94,10 @@ Figure~\ref{fig:drift} follows each chain from its starting value to where it en
   \item \textbf{A simulation tool for value drift.} The machinery to run these loops, with decay so that chains can be
   as long as you want, can be used to investigate how values drift in different models as they go through these
   loops.
-  \item \textbf{Limitations.} The most obvious limitation is how much steering actually tells us about RSI. We also
-  only looked at two models, one prompt wording, and 10 chains per starting value.
-  \item \textbf{Next step: loops with fine-tuning.} Steering is a relatively weak stand-in for RSI; successive
-  fine-tunes would be closer to a real training loop. For instance, have a (possibly steered) model rewrite its
+  \item \textbf{Limitations.} The most obvious limitation is that steering is a poor stand-in for RSI. We also only
+  looked at two models, one prompt wording, and 10 chains per starting value.
+  \item \textbf{Next step: loops with fine-tuning.} Loops that involve training, such as successive fine-tunes, would be
+  closer to an RSI loop. For instance, have a (possibly steered) model rewrite its
   constitution, fine-tune the follow-up model on it with character training, and repeat.
 \end{itemize}
 

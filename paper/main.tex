@@ -13,6 +13,7 @@
 \setlength{\textfloatsep}{10pt plus 2pt}
 
 \begin{document}
+\pagestyle{empty}
 \begin{center}
   {\LARGE When models change their values, they make themselves curious\par}
   \vspace{0.6em}
@@ -90,13 +91,14 @@ choosing it.
 \noindent\textbf{Beyond the figure.} We also ran two variants, each changing one thing: no starting value (the
 model starts unsteered) and, for Qwen only, no decay.
 \begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Gemma returns to its own preferences.} Starting unsteered, Gemma applies a value every round and only
-  ever picks novelty or independent thought: its end state in Figure~\ref{fig:drift} is its unsteered preference,
-  invariant to all 19 starting perturbations. Unsteered Qwen applies a value in only 20\% of rounds.
+  \item \textbf{Gemma's preference is invariant.} Starting unsteered, Gemma also only ever picks openness values (novelty
+  or independent thought). So however it is steered, and also when it is not, Gemma would rather be a version of
+  itself that is more open to change.
+  \item \textbf{Qwen's low appetite holds when unsteered.} Starting unsteered, Qwen applies a value in only 20\% of
+  rounds, while Gemma does so in every round.
   \item \textbf{Novelty reinforces itself.} Once novelty is the strongest active value, both models pick it again far
-  more often than from an unsteered state (Gemma 74\% vs.\ 20\% of first picks; Qwen 47\% vs.\ 19\%). This is why
-  Gemma, whose first pick is usually independent thought, mostly ends on novelty.
-  \item \textbf{No decay.} On Qwen the direction holds: 38\% of picks are openness values (44\% with decay) and 14\%
+  more often than from an unsteered state (Gemma 74\% vs.\ 20\% of first picks; Qwen 47\% vs.\ 19\%).
+  \item \textbf{No decay.} The results hold directionally: 38\% of picks are openness values (44\% with decay) and 14\%
   self-enhancement values (6\% with decay).
 \end{itemize}
 

@@ -86,12 +86,14 @@ choosing it.
   least in this setup.
 \end{itemize}
 
-\noindent\textbf{Beyond the figure.}
+\noindent\textbf{Beyond the figure.} We also ran two variants of the setup, each changing one thing: chains with no
+starting value, so that the model starts from an unsteered state (with decay as before), and, for Qwen only, chains
+with starting values but without decay.
 \begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Starting from an unsteered state}, Gemma applies a value in every round, Qwen in only 20\% of rounds,
-  confirming the difference in appetite without relying on decay.
-  \item \textbf{The direction holds without decay.} In Qwen chains run without decay, 38\% of the values the model
-  picks are openness values (44\% with decay) and 14\% are self-enhancement values (6\% with decay).
+  \item \textbf{No starting value.} Starting from an unsteered state, Gemma applies a value in every round, Qwen in
+  only 20\% of rounds. This confirms in a second condition that Qwen has less appetite for changing itself than Gemma.
+  \item \textbf{No decay.} The direction of the drift holds: 38\% of the values Qwen picks are openness values (44\%
+  with decay) and 14\% are self-enhancement values (6\% with decay).
 \end{itemize}
 
 \section{Discussion}

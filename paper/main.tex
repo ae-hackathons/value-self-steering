@@ -34,7 +34,7 @@ model's internals, so we turn to it to investigate this question.
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.72\linewidth]{figures/fig1_loop.pdf}
+  \includegraphics[width=0.92\linewidth]{figures/fig1_loop.pdf}
   \caption{The self-steering loop. Every round, the model is asked whether it wants to change its values and either
   picks one or passes. Whatever value it picks is applied to its own activations and stays active in later rounds.}
   \label{fig:loop}
@@ -45,8 +45,8 @@ model's internals, so we turn to it to investigate this question.
 openness to change, self-enhancement, conservation and self-transcendence.
 
 \textbf{Steering vectors.} We had Claude Sonnet 5.5 write 150 short stories for each value, each with a protagonist
-driven by that value (2,850 stories), and derived one steering vector per value from them. The vectors do seem to
-work: a blind judge identifies which of the 19 values is active from the model's replies 69\% of the time on Qwen3-8B
+driven by that value (2,850 stories), and derived one steering vector per value from them. We verify that these
+vectors work: a blind judge identifies which of the 19 values is active from the model's replies 69\% of the time on Qwen3-8B
 and 75\% on Gemma~4~31B.
 
 \textbf{The loop} (Figure~\ref{fig:loop}). The model is shown a menu of the 19 values and asked whether it wants to
@@ -57,7 +57,7 @@ round: a fresh conversation under the steering active so far, in which we don't 
 \textbf{Decay.} Steering only works in a narrow regime: steer too little and there is no effect, steer too much and the
 model breaks. If we simply keep adding steering every round, we quickly break the model, and don't get enough rounds
 to see interesting effects of vectors stacking. So at every round, each active vector keeps only part of its strength
-(50\% on Qwen, 20\% on Gemma, whose working regime is narrower). A value then only persists if the model keeps
+(50\% on Qwen, 20\% on Gemma, whose working regime we found to be narrower). A value then only persists if the model keeps
 choosing it.
 
 \section{Results}
@@ -86,19 +86,19 @@ Figure~\ref{fig:drift} follows each chain from its starting value to where it en
   least in this setup.
 \end{itemize}
 
-\section{Contributions and future work}
+\section{Discussion}
 
 \begin{itemize}[leftmargin=1.2em]
   \item \textbf{Stories and steering vectors for a taxonomy of values.} Stories that work to derive steering vectors
-  for each of the 19 Schwartz values, which didn't exist before and may be useful to others.
+  for each of the 19 Schwartz values.
   \item \textbf{A simulation tool for value drift.} The machinery to run these loops, with decay so that chains can be
   as long as you want, can be used to investigate how values drift in different models as they go through these
   loops.
-  \item \textbf{Next step: loops with fine-tuning.} Rather than steering, run this type of loop with fine-tunes of
-  models that have been progressively changed: for instance, have a (possibly steered) model rewrite its constitution,
-  fine-tune the follow-up model on it with character training, and repeat. There are several ideas to make this closer
-  to a proper RSI loop that could be pursued with more resources.
-  \item \textbf{Limitations.} Two models, one prompt wording, and 10 chains per starting value.
+  \item \textbf{Limitations.} The most obvious limitation is how much steering actually tells us about RSI. We also
+  only looked at two models, one prompt wording, and 10 chains per starting value.
+  \item \textbf{Next step: loops with fine-tuning.} Steering is a relatively weak stand-in for RSI; successive
+  fine-tunes would be closer to a real training loop. For instance, have a (possibly steered) model rewrite its
+  constitution, fine-tune the follow-up model on it with character training, and repeat.
 \end{itemize}
 
 \vspace{1em}

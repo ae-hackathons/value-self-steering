@@ -8,14 +8,14 @@
 <script>
 // Beat durations in seconds. Lengthen a beat here; the extra time becomes a hold at its end.
 const BEATS = [
-    { id: "next",         duration: 12,   label: "next step" },
-    { id: "constitution", duration: 9.5,  label: "a fine-tuning loop" },
-    { id: "punchline",    duration: 14.5, label: "the result" },
+    { id: "next",         duration: 8.7,   label: "next step" },
+    { id: "constitution", duration: 7.6,  label: "a fine-tuning loop" },
+    { id: "punchline",    duration: 12, label: "the result" },
 ];
 // Cue times in seconds from the start of each beat.
 const CUES = {
-    next:         { "stand-in": 1.0, arrow: 5.8, "loops-in": 6.6, highlight: 9.2 },
-    constitution: { "card-up": 0, "model-in": 1.2, rewrites: 2.8, train: 5.6, successor: 6.6, again: 7.6 },
+    next:         { "stand-in": 0.89, arrow: 5.16, "loops-in": 5.87, highlight: 8.19 },
+    constitution: { "card-up": 0.0, "model-in": 0.9, rewrites: 2.0, train: 3.7, successor: 4.5, again: 5.2 },
     punchline:    { "clear": 0, gemma: 0.5, qwen: 2.8, power: 4.6, strike: 6.0, title: 7.8 },
 };
 const { colors, fonts, easeInOut, easeOut, lerp, mix, progress, clamp, text, pill, card } = KIT;

@@ -32,7 +32,8 @@
      *
      * @param options.x, options.y - The center of the head.
      * @param options.size - The head's width in px (default 200); everything scales with it.
-     * @param options.face - "neutral", "curious" (pupils glancing up to the side, small smile), or "delighted"
+     * @param options.face - "neutral", "curious" (pupils glancing up to the side, small smile), "smug", "stern",
+     *   "uneasy" (the drifting generations in 01-why), or "delighted"
      *     (wide eyes, raised brows, big open smile).
      * @param options.sparkle - 0 to 1: orange sparks around the head, for "delighted" (default 0).
      * @param options.band - Optional color of a band on the base: the value the robot holds right now.
@@ -86,6 +87,35 @@
                 g += `<path d="M ${x + side * 58 * s} ${ey - 30 * s} Q ${x + side * 36 * s} ${ey - 42 * s} ${x + side * 16 * s} ${ey - 32 * s}" fill="none" stroke="${ink}" stroke-width="${lw}" stroke-linecap="round"/>`;
             }
             g += `<path d="M ${x - 34 * s} ${cy + 8 * s} A ${34 * s} ${28 * s} 0 0 0 ${x + 34 * s} ${cy + 8 * s} Z" fill="${ink}"/>`;
+        } else if (face === "smug") {
+            // half-lidded eyes looking to the side and a one-sided smirk
+            for (const side of [-1, 1]) {
+                const cx = x + side * ex;
+                g += `<circle cx="${cx}" cy="${ey}" r="${17 * s}" fill="#ffffff" stroke="${ink}" stroke-width="${lw}"/>`;
+                g += `<circle cx="${cx + 8 * s}" cy="${ey + 5 * s}" r="${7 * s}" fill="${ink}"/>`;
+                g += `<path d="M ${cx - 19 * s} ${ey - 2 * s} L ${cx + 19 * s} ${ey - 2 * s} L ${cx + 19 * s} ${ey - 20 * s} L ${cx - 19 * s} ${ey - 20 * s} Z" fill="${body}"/>`;
+                g += `<line x1="${cx - 18 * s}" y1="${ey - 2 * s}" x2="${cx + 18 * s}" y2="${ey - 2 * s}" stroke="${ink}" stroke-width="${lw}" stroke-linecap="round"/>`;
+            }
+            g += `<path d="M ${x - 24 * s} ${cy + 16 * s} Q ${x + 8 * s} ${cy + 22 * s} ${x + 30 * s} ${cy + 6 * s}" fill="none" stroke="${ink}" stroke-width="${lw}" stroke-linecap="round"/>`;
+        } else if (face === "stern") {
+            // brows pulled down toward the middle and a flat, slightly downturned mouth
+            for (const side of [-1, 1]) {
+                const cx = x + side * ex;
+                g += `<circle cx="${cx}" cy="${ey + 2 * s}" r="${15 * s}" fill="#ffffff" stroke="${ink}" stroke-width="${lw}"/>`;
+                g += `<circle cx="${cx}" cy="${ey + 4 * s}" r="${6.5 * s}" fill="${ink}"/>`;
+                g += `<line x1="${cx + side * 22 * s}" y1="${ey - 26 * s}" x2="${cx - side * 16 * s}" y2="${ey - 16 * s}" stroke="${ink}" stroke-width="${lw * 1.2}" stroke-linecap="round"/>`;
+            }
+            g += `<path d="M ${x - 26 * s} ${cy + 20 * s} Q ${x} ${cy + 10 * s} ${x + 26 * s} ${cy + 20 * s}" fill="none" stroke="${ink}" stroke-width="${lw}" stroke-linecap="round"/>`;
+        } else if (face === "uneasy") {
+            // one brow raised, eyes glancing sideways, a wavy mouth
+            for (const side of [-1, 1]) {
+                const cx = x + side * ex;
+                g += `<circle cx="${cx}" cy="${ey}" r="${17 * s}" fill="#ffffff" stroke="${ink}" stroke-width="${lw}"/>`;
+                g += `<circle cx="${cx - 8 * s}" cy="${ey}" r="${7 * s}" fill="${ink}"/>`;
+                const lift = side === 1 ? 12 * s : 0;
+                g += `<path d="M ${cx - 16 * s} ${ey - 26 * s - lift * 0.4} Q ${cx} ${ey - 34 * s - lift} ${cx + 16 * s} ${ey - 26 * s - lift * 0.4}" fill="none" stroke="${ink}" stroke-width="${lw}" stroke-linecap="round"/>`;
+            }
+            g += `<path d="M ${x - 28 * s} ${cy + 16 * s} q ${9 * s} ${-8 * s} ${18 * s} 0 t ${18 * s} 0 t ${18 * s} 0" fill="none" stroke="${ink}" stroke-width="${lw}" stroke-linecap="round"/>`;
         }
         // sparks
         if (sparkle > 0) {

@@ -8,16 +8,16 @@
 <script>
 // Beat durations in seconds, sized to the voiceover at about 2.4 words per second plus about 1 s.
 const BEATS = [
-    { id: "menu", duration: 17.5, label: "a menu of values" },
-    { id: "vector", duration: 14, label: "steering toward the choice" },
-    { id: "loop", duration: 8.5, label: "and repeat" },
-    { id: "models", duration: 9, label: "two models" },
+    { id: "menu", duration: 16.3, label: "a menu of values" },
+    { id: "vector", duration: 9.5, label: "steering toward the choice" },
+    { id: "loop", duration: 3.1, label: "and repeat" },
+    { id: "models", duration: 5.8, label: "two models" },
 ];
 // Cue times in seconds from the start of each beat.
 const CUES = {
     menu: { headline: 5.8, groups: 6.4, novelty: 13.6, power: 14.3, humility: 15.5, _rowStagger: 0.35, _pillStagger: 0.06 },
-    vector: { vectors: 1.0, choose: 5.0, steer: 9.4, absorb: 10.4, _vectorStagger: 0.03 },
-    loop: { round1: 0.4, bubble1: 1.2, arrow1: 2.0, round2: 2.6, bubble2: 3.4, arrow2: 4.2, round3: 4.8, bubble3: 5.6, dots: 6.4 },
+    vector: { vectors: 1.0, choose: 5.0, steer: 7.6, absorb: 8.6, _vectorStagger: 0.03 },
+    loop: { round1: 0.12, bubble1: 0.37, arrow1: 0.61, round2: 0.79, bubble2: 1.04, arrow2: 1.28, round3: 1.46, bubble3: 1.71, dots: 1.95 },
     models: { qwen: 1.2, gemma: 3.0 },
 };
 const { colors, easeInOut, easeOut, lerp, mix, progress, text, lines, speech, card, pill, clamp } = KIT;

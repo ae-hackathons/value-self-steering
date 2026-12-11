@@ -5,3 +5,5 @@ renders/
 */index.html.bak-*
 *.tmp
 .notes.lock
+audio/*.m4a
+assets/stills/

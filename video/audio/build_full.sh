@@ -6,8 +6,8 @@
 #               recording dropout in "steer" at 35.11 s)
 #   03-results  audio/03-results-ss.m4a      38.2   (the full take; an earlier partial attempt is before it)
 #   04-close    audio/04-close-ss.m4a        65.5   (the last of three attempts, which starts at 66.0 s: the speech at
-#               61.0-63.8 s is a restart; found by matching its spectrogram against the other attempts). Recorded
-#               further from the iPad: 3-4 dB quieter with 5 dB less at 700-2000 Hz, so it gets +7.5 dB around 1.2 kHz,
+#               61.0-63.8 s is a restart; found by matching its spectrogram against the other attempts). It is
+#               3-4 dB quieter than clips 1-3, with 5 dB less at 700-2000 Hz, so it gets +7.5 dB around 1.2 kHz,
 #               and half a semitone lower pitch (spoken about a semitone higher than clips 1-3; tempo kept)
 # Recordings and exported videos are in s3://retreat-2026/value-self-steering/paper-video/ (audio/, renders/).
 # Each clip is then levelled to -29.5 LUFS ("-25.5 was way too loud") with a peak limiter.

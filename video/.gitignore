@@ -7,3 +7,4 @@ renders/
 .notes.lock
 audio/*.m4a
 assets/stills/
+.DS_Store

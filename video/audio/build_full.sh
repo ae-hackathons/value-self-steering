@@ -26,5 +26,7 @@ for c in 01-why 02-setup 03-results 04-close; do
   echo "file '$PWD/renders/leveled/$c.mp4'" >> renders/leveled/list.txt
   echo "$c: $I LUFS, gain $g dB"
 done
-ffmpeg -v error -y -f concat -safe 0 -i renders/leveled/list.txt -c copy renders/self-steering-curious.mp4
+# write to a new file and move it into place, so a player that has the old one open is not fed a half-written file
+ffmpeg -v error -y -f concat -safe 0 -i renders/leveled/list.txt -c copy renders/self-steering-curious.tmp.mp4
+mv renders/self-steering-curious.tmp.mp4 renders/self-steering-curious.mp4
 echo "wrote renders/self-steering-curious.mp4 ($(ffprobe -v error -show_entries format=duration -of csv=p=0 renders/self-steering-curious.mp4) s)"

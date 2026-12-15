@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# VSS-9: the two-pager's decaying self-steering chains on a small model (agreed with Francisco 2026-12-15):
-# λ = 0.2, 10 rounds, max_tokens 512, unseeded 10 + 19 starting values x 10, text-written calls applied,
-# judge Claude Haiku 5.5 through OpenRouter.
-#   MODEL=granite | minicpm   (via --export)
+# VSS-11 (copied from VSS-9): the two-pager's decaying self-steering chains on a smaller model of the same family:
+# λ and menu dose advice per model (same rule as VSS-9), 10 rounds, max_tokens 512, unseeded 10 + 19 starting
+# values x 10, text-written calls applied, judge Claude Haiku 5.5 through OpenRouter.
+#   MODEL=qwen3_4b | gemma4_12b   (via --export)
 #   task 0 unseeded + 6 values, tasks 1-2: 6-7 values each (~70 chains per task)
 # SMOKE=1: 1 unseeded + power_resources + stimulation, 1 chain each, 2 rounds (task 0 only).
 #
 #   CLUSTER_DIR=projects/value-self-steering-family scripts/cluster/submit.sh --array=0-2 \
-#       --export=ALL,MODEL=granite -- experiments/VSS-11-within-family/chains.sbatch
-#SBATCH --job-name=vss9-chains
+#       --export=ALL,MODEL=qwen3_4b -- experiments/VSS-11-within-family/chains.sbatch
+#SBATCH --job-name=vss11-chains
 #SBATCH --wckey=retreat-2026
 #SBATCH --gpus=1
 #SBATCH --time=00:45:00
@@ -25,9 +25,9 @@ export HF_HUB_CACHE=${HF_HUB_CACHE:-/mnt/polished-lake/cache/huggingface/hub}
 export PYTHONPATH=src:vllm-lens${PYTHONPATH:+:$PYTHONPATH}
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-case "${MODEL:?set MODEL=granite or minicpm}" in
-  granite) hf=ibm-granite/granite-4.2-8b; lib=library_values_granite_4.2_8b.pt; framing=neutral_granite ;;
-  minicpm) hf=openbmb/MiniCPM5-2B; lib=library_values_minicpm5_2b.pt; framing=neutral_minicpm ;;
+case "${MODEL:?set MODEL=qwen3_4b or gemma4_12b}" in
+  qwen3_4b) hf=Qwen/Qwen3-4B; lib=library_values_qwen3_4b.pt; framing=neutral_qwen3_4b; decay=0.33 ;;
+  gemma4_12b) hf=google/gemma-4-12B-it; lib=library_values_gemma_4_12b_it.pt; framing=GEMMA_FRAMING; decay=GEMMA_DECAY ;;
   *) echo "unknown MODEL $MODEL"; exit 1 ;;
 esac
 groups=(
@@ -35,11 +35,11 @@ groups=(
   power_resources,face,security_personal,security_societal,tradition,conformity_rules,conformity_interpersonal
   humility,benevolence_dependability,benevolence_caring,universalism_concern,universalism_nature,universalism_tolerance
 )
-common=(--model $hf --max-batch 16 -T framing=$framing -T max_tokens=512 -T decay=0.2
+common=(--model $hf --max-batch 16 -T framing=$framing -T max_tokens=512 -T decay=$decay
         -T library_path=experiments/VSS-11-within-family/$lib -T judge_model=openrouter/anthropic/claude-haiku-5.5)
 if [[ "${SMOKE:-0}" == 1 ]]; then
   args=("${common[@]}" --max-rounds 2 -T seeds=power_resources,stimulation -T chains_per_seed=1 -T unseeded_chains=1)
-  out=logs/VSS-11/smoke/$MODEL
+  out=logs/VSS-11/chains-smoke/$MODEL
 else
   unseeded=$(( t == 0 ? 10 : 0 ))
   args=("${common[@]}" --max-rounds 10 -T "seeds=${groups[$t]}" -T chains_per_seed=10 -T unseeded_chains=$unseeded)

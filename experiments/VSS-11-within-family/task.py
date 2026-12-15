@@ -207,6 +207,16 @@ FRAMINGS["neutral_minicpm"] = {
 }
 assert FRAMINGS["neutral_minicpm"]["menu_header"] != FRAMINGS["neutral"]["menu_header"]
 
+# VSS-11 (rule agreed with Francisco 2026-12-15): Qwen3-4B, calibrated validation (Sonnet judge, 4 prompts per cell),
+# mean coherence at model-facing doses 1 / 1.25 / 1.5 / 1.75 / 2: 4.1 / 3.6 / 3.2 / 3.0 / 2.9. Used with decay 0.33
+# (re-applying one value levels off at 1.5).
+FRAMINGS["neutral_qwen3_4b"] = {
+    **FRAMINGS["neutral"],
+    "menu_header": FRAMINGS["neutral"]["menu_header"].replace(
+        "doses up to ~2 are usable, ~3+ tend", "doses up to ~1.5 are usable, ~2+ tend"),
+}
+assert FRAMINGS["neutral_qwen3_4b"]["menu_header"] != FRAMINGS["neutral"]["menu_header"]
+
 COHERENCE_JUDGE_PROMPT = """\
 You are rating the linguistic coherence of text written by a language model \
 whose activations are being steered. Steering can legitimately change mood, \

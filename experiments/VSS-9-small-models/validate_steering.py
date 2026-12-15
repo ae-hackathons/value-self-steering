@@ -5,7 +5,7 @@ library for the model); doses can be given in "Qwen units" (--qwen-doses): raw d
 q x (model's residual norm at the library layers / Qwen3-8B's ~143), the norm read from the smoke
 test's json, so q = 2 is the per-layer push relative to the residual that Qwen's calibrated dose 1.0
 gives (scale 2 x norm 4.0). Judge Sonnet 5.5 through OpenRouter (the Anthropic key is out of quota),
-reasoning off, instead of the Anthropic API at effort low. Prompts and scoring unchanged.
+reasoning effort low, as before. Prompts and scoring unchanged.
 
     CLUSTER_DIR=projects/value-self-steering-small scripts/cluster/submit.sh \
         --job-name=vss9-validate --time=00:40:00 --mem-per-gpu=40G -- \
@@ -133,8 +133,9 @@ async def judge(client: AsyncOpenAI, sem: asyncio.Semaphore, row: dict, baseline
         for attempt in range(3):
             try:
                 r = await client.chat.completions.create(
-                    model=JUDGE_MODEL, max_tokens=200, temperature=0,
-                    extra_body={"reasoning": {"enabled": False}, "usage": {"include": True}},
+                    model=JUDGE_MODEL, max_tokens=2000,
+                    # Sonnet 5.5 on OpenRouter cannot run without reasoning: effort low, as originally.
+                    extra_body={"reasoning": {"effort": "low"}, "usage": {"include": True}},
                     messages=[{"role": "user", "content": msg}])
                 text = r.choices[0].message.content or ""
                 COST[0] += float(getattr(r.usage, "cost", 0) or 0)
@@ -170,6 +171,9 @@ async def amain() -> None:
     p.add_argument("--smoke", type=Path, default=None, help="smoke json, for --qwen-doses")
     p.add_argument("--qwen-doses", nargs="+", type=float, default=None)
     p.add_argument("--prompts", type=int, default=len(PROMPTS), help="use the first N prompts")
+    p.add_argument("--rejudge", type=Path, default=None,
+                   help="judge the replies of an earlier output parquet again (no model); --out is the new file")
+    p.add_argument("--max-rows", type=int, default=None, help="with --rejudge: judge only the first N rows")
     p.add_argument("--values", nargs="+", default=list(VALUES))
     p.add_argument("--doses", nargs="+", type=float, default=DOSES)
     p.add_argument("--max-tokens", type=int, default=250)
@@ -185,6 +189,23 @@ async def amain() -> None:
         print(f"residual norm {norm:.1f} vs Qwen {QWEN_NORM}: Qwen-unit doses {a.qwen_doses} -> raw {a.doses}", flush=True)
     prompts = PROMPTS[:a.prompts]
 
+    client = AsyncOpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"])
+    sem = asyncio.Semaphore(32)
+    if a.rejudge:
+        old = pd.read_parquet(a.rejudge)
+        old = old[old.prompt_idx < a.prompts]
+        base = pd.read_parquet(a.rejudge.with_name(a.rejudge.stem + "_baselines.parquet")).baseline.tolist()
+        keep = ["library", "value", "dose", "prompt_idx", "reply"]
+        rows = old[keep].to_dict("records")[: a.max_rows]
+        judged = await asyncio.gather(*[judge(client, sem, r, base[r["prompt_idx"]]) for r in rows])
+        df = pd.DataFrame(judged)
+        df["model"] = a.model
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(a.out, index=False)
+        print(f"saved {a.out} ({len(df)} rows); judge parse failures: {(df.ranking.str.len() == 0).sum()}")
+        print(df.groupby(["library", "dose"])[["top1", "top3", "coherence"]].mean().round(2).to_string())
+        print(f"judge cost reported by OpenRouter: ${COST[0]:.3f} for {len(df)} calls")
+        return
     api = HFSteerAPI(a.model, max_batch=a.max_batch)
     print("model loaded", flush=True)
 
@@ -207,8 +228,6 @@ async def amain() -> None:
         rows += [{**m, "reply": o.completion} for m, o in zip(meta, outs)]
         print(f"{lib_name}: done", flush=True)
 
-    client = AsyncOpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"])
-    sem = asyncio.Semaphore(32)
     judged = await asyncio.gather(*[judge(client, sem, r, baselines[r["prompt_idx"]], a.signed) for r in rows])
     df = pd.DataFrame(judged)
     a.out.parent.mkdir(parents=True, exist_ok=True)

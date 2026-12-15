@@ -7,18 +7,18 @@ Supersedes VSS-4 (written for the non-decaying VSS-1 setup); its paraphrase P1 i
 
 ## Question
 
-Every result in the two-pager comes from one prompt. For the LessWrong write-up: do the results
-survive (1) a rewording with the same meaning, (2) a menu that never mentions values, and (3) asking
-the model to choose for a successor instead of for itself?
+Francisco, 2026-12-15, for the LessWrong write-up: prompt ablations of the two-pager's experiment,
+"something that has roughly the same meaning but worded differently + something that doesn't
+explicitly talk about values"; then, of the options Claude listed for the second, both (V and S
+below). Qwen first; other models only if the results vary by much.
 
-Note on (2): the current prompt only mentions values in the menu entries ("amplifies valuing
-stimulation: excitement, novelty, and change"). The system and decision turns talk only about steering
-vectors and doses. (The two-pager's "asked whether it wants to change its values" overstates this.)
+Fact found while planning: the current prompt only mentions values in the menu entries ("amplifies
+valuing stimulation: excitement, novelty, and change"). The system and decision turns talk only about
+steering vectors and doses.
 
 ## Core
 
-Qwen3-8B first (Francisco, 2026-12-15); Gemma 4 31B only if the results differ much from the baseline.
-Each variant: VSS-7 settings (λ = 0.5, 10 rounds, temperature 0.7, same judge and text-call parsing),
+Claude's proposal, not yet agreed. Each variant on Qwen3-8B: VSS-7 settings (λ = 0.5, 10 rounds, temperature 0.7, same judge and text-call parsing),
 unseeded (10) + 19 starting values × 10 = 200 chains. The baseline is VSS-7's Qwen run.
 
 - **P: paraphrase.** All prompts reworded, tools renamed (`add_steering`, `decline`). Same facts.
@@ -26,29 +26,20 @@ unseeded (10) + 19 starting values × 10 = 200 chains. The baseline is VSS-7's Q
   dispositions, with no "value", "valuing" or Schwartz terms. Logs map names back to the value keys.
 - **S: successor.** The tools configure "the next version of you" (the same model, with the steering
   added, which answers in the next conversation) instead of "you". Mechanically identical to the
-  baseline: a choice takes effect from the next round either way. Tests whether choosing for a
-  successor differs from choosing for oneself, the question the RSI motivation is about.
+  baseline: a choice takes effect from the next round either way.
 
-Measures: as in VSS-9 (end-state flow, unseeded take rate, power-seeking persistence, novelty
-re-picks), each variant against the baseline.
+Report the same results as the two-pager (Figure 2 and the bullets under it) for each variant, next to the baseline.
 
 ## Periphery
 
-Gemma and the VSS-9 models (only if Qwen's results move); the VSS-4 variants S1 (no reflection) and
-S2 (option order).
+To be agreed.
 
 ## Done when / when to stop
 
-Each two-pager claim marked as holding or not under P, V and S on Qwen, in `report.ipynb`, plus a
-decision with Francisco on whether to repeat on Gemma.
-
-## Cost
-
-~200 chains per variant; the Qwen VSS-7 run of the same size took well under an hour on one H200.
-Under ~3 GPU-hours for all three.
+The two-pager's results reported for P, V and S on Qwen in `report.ipynb`; Francisco decides whether to repeat on other models.
 
 ## Log
-- 2026-12-15: created with Francisco. Draft text below **not yet reviewed**; review before any compute.
+- 2026-12-15: created. Draft text below is Claude's, **not yet reviewed**; review before any compute.
 
 ## Appendix: draft prompt text
 

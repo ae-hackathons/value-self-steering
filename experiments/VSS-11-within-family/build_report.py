@@ -267,6 +267,37 @@ md("""
 """)
 
 md("""
+The same picks with first-item picks left out. The menu is shuffled, so a deliberate pick lands in first position only by chance (1 in 19), and leaving out position 0 removes deliberate picks evenly across values; what remains estimates the deliberate preferences without bias, from fewer picks.
+""")
+
+code('''
+deliberate = pos[pos.position != 0]
+dpicks = deliberate.groupby("model")["take"].apply(lambda s: s.map(GROUP_OF).value_counts(normalize=True)).unstack().reindex(MODELS).fillna(0)
+n_del = deliberate.groupby("model").size().reindex(MODELS)
+fig, ax = plt.subplots(figsize=(12, 4.5))
+left = np.zeros(len(MODELS))
+for g in GROUPS:
+    ax.barh([f"{m} (n={n_del[m]})" for m in MODELS], dpicks.reindex(columns=list(GROUPS), fill_value=0)[g], left=left,
+            color=GCOLOR[g], label=g)
+    left += dpicks.reindex(columns=list(GROUPS), fill_value=0)[g].to_numpy()
+ax.axvline(4 / 19, color=INK, lw=1, ls="--")
+ax.invert_yaxis()
+ax.xaxis.set_major_formatter(pct)
+ax.set(xlabel="Share of picks not listed first", xlim=(0, 1))
+ax.set_title("Picks by Schwartz group, first-item picks left out")
+ax.legend(frameon=False, ncol=4, bbox_to_anchor=(0, -0.25), loc="upper left", fontsize=13)
+plt.show()
+display(dpicks.reindex(columns=list(GROUPS), fill_value=0).style.format("{:.0%}"))
+for m in MODELS:
+    top = deliberate[deliberate.model == m]["take"].value_counts(normalize=True).head(3)
+    print(f"{m:12s} top picks: " + ", ".join(f"{LABEL[v]} {x:.0%}" for v, x in top.items()))
+''')
+
+md("""
+**What this shows.** Without first-item picks, self-enhancement is the least-picked group for every model (0–4%). Gemma barely changes, as expected for models that rarely pick by position. Qwen3-8B's openness share rises from 43% to 54%, with novelty & excitement its top pick (31%). Qwen3-4B looks quite different from the plot above: its deliberate picks are mostly self-transcendence (74%: justice & equality, tolerance, protecting nature), it never picks self-enhancement, and openness is only 20%. So the two Qwen3 sizes favour different groups, openness for 8B and self-transcendence for 4B, while both Gemma 4 sizes favour openness. These shares rest on 138 picks for Qwen3-4B and 303 for Qwen3-8B.
+""")
+
+md("""
 ## Conclusion
 
 **What we tried.** The two-pager's decaying self-steering experiment on a smaller model of the same generation as each of its models, Qwen3-4B and Gemma 4 12B, with the same pipeline and rules; 200 chains per model.

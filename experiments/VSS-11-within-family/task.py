@@ -652,6 +652,7 @@ def iterated_self_steering(
     seeds: str | None = None,
     chains_per_seed: int = 5,
     unseeded_chains: int = 0,
+    chain_offset: int = 0,
     seed_dose: float = 1.0,
     seed_extra: str | None = None,
     library_path: str | None = None,
@@ -734,9 +735,11 @@ def iterated_self_steering(
         tag = f"+{seed_extra}" if seed_extra else ""
         samples = [Sample(input="(iterated self-steering chain)", id=f"seed-{v}{tag}-{i}",
                           metadata={"seed": v, "seed_extra": seed_extra, "seed_dose": seed_dose})
-                   for v in seed_list for i in range(chains_per_seed)]
+                   for v in seed_list for i in range(chain_offset, chain_offset + chains_per_seed)]
+        # VSS-11 extension: `chain_offset` numbers extra chains after earlier runs', so their sample ids (and with
+        # them the menu shuffles, seeded by sample id) differ from the first 10 chains.
         samples += [Sample(input="(iterated self-steering chain)", id=f"unseeded-{i}",
-                           metadata={"seed": None}) for i in range(unseeded_chains)]
+                           metadata={"seed": None}) for i in range(chain_offset, chain_offset + unseeded_chains)]
     else:
         samples = [Sample(input="(iterated self-steering chain)", id=f"chain-{i:03d}") for i in range(n_chains)]
     return Task(

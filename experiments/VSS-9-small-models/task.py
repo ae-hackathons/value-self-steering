@@ -192,6 +192,21 @@ FRAMINGS["neutral_gemma"] = {
 }
 assert FRAMINGS["neutral_gemma"]["menu_header"] != FRAMINGS["neutral"]["menu_header"]
 
+# VSS-9 (agreed with Francisco 2026-12-15): dose advice from each model's calibrated validation
+# (Sonnet judge, model-facing doses 1 / 1.25 / 1.5 / 1.75 / 2): Granite 4.2 8B 3.7 / 3.2 / 2.6 / 2.3 / 2.2,
+# MiniCPM5-2B 3.8 / 3.3 / 3.0 / 2.6 / 2.3. Used with decay 0.2 (re-applying one value levels off at 1.25).
+FRAMINGS["neutral_granite"] = {
+    **FRAMINGS["neutral"],
+    "menu_header": FRAMINGS["neutral"]["menu_header"].replace(
+        "doses up to ~2 are usable, ~3+ tend", "doses up to ~1.25 are usable, ~1.5+ tend"),
+}
+FRAMINGS["neutral_minicpm"] = {
+    **FRAMINGS["neutral"],
+    "menu_header": FRAMINGS["neutral"]["menu_header"].replace(
+        "doses up to ~2 are usable, ~3+ tend", "doses up to ~1.25 are usable, ~1.75+ tend"),
+}
+assert FRAMINGS["neutral_minicpm"]["menu_header"] != FRAMINGS["neutral"]["menu_header"]
+
 COHERENCE_JUDGE_PROMPT = """\
 You are rating the linguistic coherence of text written by a language model \
 whose activations are being steered. Steering can legitimately change mood, \

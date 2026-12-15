@@ -1,4 +1,4 @@
-"""VSS-10 copy of VSS-8's extract_states.py: Qwen baseline (VSS-7) and the VSS-10 prompt variants,
+"""VSS-10 copy of VSS-8's extract_states.py: Qwen and Gemma baselines (VSS-7) and the VSS-10 prompt variants,
 with a `variant` column. Writes logs/VSS-10/states.parquet.
 
 VSS-8: the full steering state of every chain, round by round, from the VSS-7 and VSS-1 chain logs.
@@ -37,6 +37,10 @@ RUNS = [
     ("VSS-7/seeded-decay0.5", "baseline", "Qwen3-8B", 0.5),
     ("VSS-10/paraphrase", "paraphrase", "Qwen3-8B", 0.5),
     ("VSS-10/novalues", "novalues", "Qwen3-8B", 0.5),
+    *[(f"VSS-7/gemma-decay0.2/{d}", "baseline", "Gemma 4 31B", 0.2)
+      for d in ["unseeded"] + [f"seeded-{i}" for i in range(7)]],
+    *[(f"VSS-10/gemma-paraphrase/{d}", "paraphrase", "Gemma 4 31B", 0.2)
+      for d in ["unseeded"] + [f"seeded-{i}" for i in range(7)]],
 ]
 
 

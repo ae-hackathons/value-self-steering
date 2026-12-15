@@ -192,7 +192,7 @@ def main():
     for name, by_group, size, wspace, FS, SEP in outputs:
         fig, axes = plt.subplots(1, len(panels), figsize=size, gridspec_kw={"wspace": wspace}, squeeze=False)
         for ax, (variant, title) in zip(axes[0], panels):
-            draw(ax, df[(df.variant == variant) & (df.condition == "value")], title, by_group)
+            draw(ax, df[(df.model == "Qwen3-8B") & (df.variant == variant) & (df.condition == "value")], title, by_group)
         for ext in ("png", "pdf"):
             fig.savefig(out / f"{name}.{ext}", dpi=200, bbox_inches="tight")
         plt.close(fig)

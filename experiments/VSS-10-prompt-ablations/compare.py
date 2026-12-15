@@ -34,7 +34,7 @@ df["strongest"] = df[V].idxmax(axis=1).where(df[V].max(axis=1) > 0)
 df["total"] = df[V].clip(lower=0).sum(axis=1)
 
 out = {}
-for var, d in df.groupby("variant", sort=False):
+for (model, var), d in df.groupby(["model", "variant"], sort=False):
     end = d[d.after_last]
     seeded_end = end[end.condition == "value"]
     end_val = seeded_end.strongest.where(seeded_end.total >= 0.1, "none")
@@ -63,7 +63,7 @@ for var, d in df.groupby("variant", sort=False):
         "undecided rounds": (rounds.decision == "none").mean(),
         "chains stopped incoherent": (end.stop_reason == "incoherent").mean(),
     }
-    out[var] = r
+    out[f"{model} {var}"] = r
 
 tab = pd.DataFrame(out)
 pd.set_option("display.width", 160)

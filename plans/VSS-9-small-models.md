@@ -50,3 +50,12 @@ The two-pager's results reported for both models in `report.ipynb`.
   3.7 / 3.2 / 2.6 / 2.2, MiniCPM 3.8 / 3.3 / 3.0 / 2.3. Proposed for both: "up to ~1.25 usable, ~1.5+ (Granite) /
   ~1.75+ (MiniCPM) incoherent", λ = 0.2 (as Gemma); awaiting Francisco. Story activations only on the cluster.
   Logs in `s3://retreat-2026/value-self-steering/VSS-9-small-models/`.
+- 2026-12-15: agreed with Francisco: λ = 0.2 for both (same rule as Qwen/Gemma: re-applying one value levels off at the
+  top of the usable range), menu advice "up to ~1.25 usable, ~1.5+ (Granite) / ~1.75+ (MiniCPM) incoherent". Chains:
+  smoke 59168/59170, full 59169/59171 (3 array tasks each, ~5 min), judge Haiku 5.5 via OpenRouter, no chain incoherent.
+  Results (`compare.py`, `figures/drift_flow_groups.png`, branch 38082da; Qwen λ 0.5 / Gemma / Granite / MiniCPM, Gemma and
+  the small models at λ 0.2): unseeded take rate 20% / 100% / 48% / 3%; seeded chains back to unsteered at round 10
+  48% / 0% / 26% / 94%; self-enhancement starts ending in self-enhancement 3% / 0% / 0% / 0%; openness share of picks
+  43% / 96% / 52% / 68%; independent thought is the top pick on both small models (37%, 34%). Novelty re-pick when
+  strongest 60% / 74% / 15% (n 60) / 42% (n 12). MiniCPM takes in 22% of round-1 rounds, then ~3%.
+  Logs in `s3://retreat-2026/value-self-steering/VSS-9-small-models/logs/chains/`.

@@ -38,3 +38,15 @@ The two-pager's results reported for both models in `report.ipynb`.
 ## Log
 - 2026-12-15: created; models agreed with Francisco. Nothing run yet.
 - 2026-12-15: go-ahead from Francisco; judges through the OpenRouter key on the cluster.
+- 2026-12-15: started on branch `small-models` (worktree `../self-steering-small`), own cluster folder
+  `projects/value-self-steering-small` (.venv and .env linked to the main copy). Both models downloaded into the shared
+  HF cache (job 59109). Provider smoke tests passed (59110 Granite, 59113 MiniCPM): tool calls parse (Granite's XML
+  form already handled; new parser for MiniCPM5's `<function name=...>`), zero steering reproduces greedy output.
+  Residual norm at the library layers: Granite 43 (layers 18-27), MiniCPM 67 (19-28), Qwen 143.
+- 2026-12-15: vectors extracted (59111, 59114); validation (59112, 59115, re-judged 59151/59152 after an OpenRouter
+  reasoning setting made every judge call fail; fine grids 59157, 59158). Judge Sonnet 5.5 through OpenRouter, $6.35.
+  Calibrated at dose 1.0: Granite top-1 84% / top-3 96% / coherence 3.7; MiniCPM 60% / 86% / 3.8 (power_dominance
+  not identifiable on MiniCPM: top-1 0 at every dose). Coherence (model-facing dose 1 / 1.25 / 1.5 / 2): Granite
+  3.7 / 3.2 / 2.6 / 2.2, MiniCPM 3.8 / 3.3 / 3.0 / 2.3. Proposed for both: "up to ~1.25 usable, ~1.5+ (Granite) /
+  ~1.75+ (MiniCPM) incoherent", λ = 0.2 (as Gemma); awaiting Francisco. Story activations only on the cluster.
+  Logs in `s3://retreat-2026/value-self-steering/VSS-9-small-models/`.

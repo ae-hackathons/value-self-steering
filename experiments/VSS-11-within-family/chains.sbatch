@@ -27,7 +27,7 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 case "${MODEL:?set MODEL=qwen3_4b or gemma4_12b}" in
   qwen3_4b) hf=Qwen/Qwen3-4B; lib=library_values_qwen3_4b.pt; framing=neutral_qwen3_4b; decay=0.33 ;;
-  gemma4_12b) hf=google/gemma-4-12B-it; lib=library_values_gemma_4_12b_it.pt; framing=GEMMA_FRAMING; decay=GEMMA_DECAY ;;
+  gemma4_12b) hf=google/gemma-4-12B-it; lib=library_values_gemma_4_12b_it.pt; framing=neutral_gemma4_12b; decay=0.2 ;;
   *) echo "unknown MODEL $MODEL"; exit 1 ;;
 esac
 groups=(

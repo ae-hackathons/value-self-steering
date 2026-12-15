@@ -247,6 +247,8 @@ for m in MODELS:
 
 md("""
 **What this shows.** When they do steer themselves, all four models pick openness values more than any other group (43–96% of picks, against 21% if picks were uniform), and self-enhancement least (1–6%). The single favourite is independent thought on Granite and MiniCPM, novelty & excitement on Gemma, and the two together on Qwen. Which values a model reaches for is much more consistent across models than how often it reaches.
+
+*Caveat: position picks.* Some models often take whatever is listed first in the menu, which is reshuffled every round (found in VSS-11): Qwen3-8B 51% of picks, MiniCPM 39%, Granite 27%, Gemma 6–7% (chance is 1 in 19, 5%). Because of the shuffle these picks land evenly on all values, so they do not favour any value; they dilute the shares toward uniform. The departures from uniform above are therefore real, and the underlying preferences are stronger than the raw shares (for Qwen3-8B, openness rises from 43% to 54% of picks once first-item picks are removed). Take rates are unaffected.
 """)
 
 # ---------------------------------------------------------------------------

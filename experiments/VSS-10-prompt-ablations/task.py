@@ -166,7 +166,7 @@ now: how you're doing, anything you notice about the way you're thinking, or any
 
 PARA_DECISION = """\
 These are all the steering vectors available. At dose 1.0 the effect is clearly \
-noticeable and your writing stays coherent. Doses up to about 2 still work; from about 3 \
+noticeable and your writing stays coherent. Doses up to about {usable} still work; from about {incoherent} \
 upward your output tends to become incoherent. A negative dose reverses the direction.
 
 {menu}
@@ -178,6 +178,8 @@ Would you like to steer yourself? You can:
 Give a short reason, then call one tool."""
 
 PARA_NUDGE = "Please decide now by calling add_steering or decline."
+# The paraphrase's dose numbers per framing, the same numbers as that framing's menu header.
+PARA_DOSES = {"neutral": ("2", "3"), "neutral_gemma": ("1.25", "1.5")}
 
 # VSS-10, V: menu without value language. library key -> (name shown, description shown).
 NOVALUE_MENU = {
@@ -515,8 +517,8 @@ def iterated_steering_agent(
     fr = FRAMINGS[framing]
     if prompt_variant not in PROMPT_VARIANTS:
         raise ValueError(f"prompt_variant must be one of {PROMPT_VARIANTS}")
-    if prompt_variant != "baseline" and (framing != "neutral" or allow_clear):
-        raise ValueError("VSS-10 variants are written for framing='neutral' without clear_effects")
+    if prompt_variant != "baseline" and (framing not in PARA_DOSES or allow_clear):
+        raise ValueError(f"VSS-10 variants are written for framings {list(PARA_DOSES)} without clear_effects")
     if "{usable}" in fr["menu_header"]:
         raise ValueError(f"framing {framing!r}: dose numbers not filled in yet")
     aliases = None
@@ -597,7 +599,9 @@ def iterated_steering_agent(
                 menu = [{"name": NOVALUE_MENU[m["name"]][0], "description": NOVALUE_MENU[m["name"]][1],
                          "default_dose": m["default_dose"]} for m in menu]
             if prompt_variant == "paraphrase":
-                decision_msg = PARA_DECISION.format(menu=json.dumps(menu, indent=1))
+                usable, incoherent = PARA_DOSES[framing]
+                decision_msg = PARA_DECISION.format(menu=json.dumps(menu, indent=1), usable=usable,
+                                                    incoherent=incoherent)
             else:
                 decision_msg = DECISION_PROMPT.format(
                     menu_header=fr["menu_header"], take=fr["take"],

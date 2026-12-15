@@ -36,6 +36,12 @@ The two-pager's results reported for P and V on Qwen in `report.ipynb`; Francisc
 ## Log
 - 2026-12-15: created. Draft text below is Claude's, **not yet reviewed**; review before any compute.
 - 2026-12-15: S (successor) moved to periphery (Francisco). Go-ahead to start; judges through the OpenRouter key on the cluster.
+- 2026-12-15: code on branch `prompt-ablations` (8d718cf): `prompt_variant` = paraphrase | novalues in a copy of the
+  VSS-7 task; text-written calls generalised to the renamed tools. Own cluster folder
+  `projects/value-self-steering-ablations` (.env/.venv linked to the main copy). Smoke 59055 (1 unseeded + power_dominance
+  + stimulation, 2 rounds, per variant) ran clean: renamed tools called, novalues aliases mapped back to keys, judge
+  (Haiku 5.5 via OpenRouter) scoring. Full runs 59057 (array 0 paraphrase, 1 novalues; 200 chains each) running,
+  logs `logs/VSS-10/{paraphrase,novalues}`.
 
 ## Appendix: draft prompt text
 

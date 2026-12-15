@@ -29,7 +29,7 @@ md("""
 
 **Date:** 2026-12-15 · **Plan:** `plans/VSS-9-small-models.md` · **Branch:** `small-models`
 
-**Goal.** Run the experiment from our hackathon two-pager on two more models, small ones from providers other than Qwen and Google, and see which of its results hold.
+**Goal.** Run the experiment from our hackathon two-pager on two more models, small ones from providers other than Alibaba and Google, and see which of its results hold.
 
 **Context.** In the two-pager, a language model decides, round after round, whether to add a *value vector* to its own activations: one steering vector for each of the 19 values of Schwartz's theory of basic human values (e.g. *achievement*, *humility*, *novelty & excitement*). What it applies stays active in later rounds, but every active vector loses part of its strength each round (*decay*), so a value only persists if the model keeps choosing it. The two-pager ran this on Qwen3-8B and Gemma 4 31B and reported: Gemma always ends on openness values; Qwen has much less appetite for changing itself; power-seeking starting values do not take hold; novelty reinforces itself. Two models from two providers is a thin base for claims about "models", so here we add IBM's Granite 4.2 8B and OpenBMB's MiniCPM5-2B (both released in 2026).
 """)

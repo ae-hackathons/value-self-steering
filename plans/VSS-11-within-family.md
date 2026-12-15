@@ -47,3 +47,7 @@ Take rate, end states and picks for both models next to their parent models, in 
   of 303). `report.ipynb` written (branch 9cf061f); judge spend $4.40, key $6.70 left. Logs in
   `s3://retreat-2026/value-self-steering/VSS-11-within-family/`.
 
+- 2026-12-15: agreed with Francisco: more chains for both Qwen3 models so their deliberate (not-first) picks approach
+  Gemma's (~1,800), spending the old OpenRouter key first. `chain_offset` in task.py, `more_chains.sbatch` (branch 906f528):
+  Qwen3-4B +2,280 seeded +30 unseeded (array 59911, 12 tasks), Qwen3-8B +950 seeded +30 unseeded (59912, 5 tasks, VSS-7
+  settings), behind smoke 59910. Logs `logs/VSS-11/more/<model>/part-<t>`.

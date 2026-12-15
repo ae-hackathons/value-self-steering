@@ -31,3 +31,19 @@ Take rate, end states and picks for both models next to their parent models, in 
 
 ## Log
 - 2026-12-15: created; models agreed with Francisco. Nothing run yet.
+- 2026-12-15: started on branch `within-family` (worktree `../self-steering-family`), own cluster folder
+  `projects/value-self-steering-family`. Smoke tests passed (59320 Qwen3-4B, 59323 Gemma 4 12B; residual norm at
+  library layers 76 and 188, vs Qwen3-8B 143 and Gemma 31B ~261). Vectors extracted (59321, 59324; layers 16-24 and
+  21-32). Validation with 4 prompts per cell (59322, 59326; fine grids 59338, 59354), Sonnet 5.5 via OpenRouter. At
+  dose 1: Qwen3-4B top-1 75% / top-3 89% / coherence 4.1 (power over people and dependability not identifiable);
+  Gemma 4 12B 88% / 97% / 4.2. Dose advice and λ by the usual rule: Qwen3-4B "~1.5 usable, ~2+ incoherent", λ 0.33;
+  Gemma 4 12B "~1.25 / ~1.75+", λ 0.2.
+- 2026-12-15: chains (smoke 59346 / 59359, full 59347 / 59360; no chain incoherent). Unseeded take rate Qwen3-8B 20%
+  vs Qwen3-4B 79%; Gemma 31B 100% vs 12B 100%. Gemma 12B ends on openness in 100% of chains (independent thought 92% of
+  picks), like 31B. **Menu-position bias found:** Qwen models often take the first item of the (shuffled) menu:
+  Qwen3-4B 91% of picks, Qwen3-8B 51% (checked independently on the VSS-7 seeded run: 54%; Gemma 31B 6%, chance 5%);
+  VSS-9 Granite 27%, MiniCPM 39%; VSS-10 Qwen paraphrase 36%. Affects which values are picked (not whether), in
+  VSS-9/10 too. Excluding first-item picks: Qwen3-4B favours self-transcendence (74% of 138), Qwen3-8B openness (54%
+  of 303). `report.ipynb` written (branch 9cf061f); judge spend $4.40, key $6.70 left. Logs in
+  `s3://retreat-2026/value-self-steering/VSS-11-within-family/`.
+

@@ -152,3 +152,6 @@ it; the baseline does not tell the model this either, and S does not.
   independent thought (67%); novelty re-pick when strongest 74% -> 42%. Gemma's appetite and openness preference are
   robust to the rewording; Qwen's appetite is not. `report.ipynb` written (built by `build_report.py`), branch d684842;
   awaiting Francisco's review. Logs and states.parquet in S3.
+- 2026-12-15: found in VSS-11: models often take the first item of the shuffled menu (Qwen3-8B ~51-54%, Qwen paraphrase
+  36%, Granite 27%, MiniCPM 39%, Gemma ~6% = chance). Pick shares in this report mix deliberate and position picks;
+  take rates are unaffected. To be addressed in the report after discussing with Francisco.

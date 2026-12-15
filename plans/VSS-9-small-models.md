@@ -62,3 +62,6 @@ The two-pager's results reported for both models in `report.ipynb`.
 - 2026-12-15: `report.ipynb` written (built by `build_report.py`), branch `small-models` 37b8bf0; awaiting Francisco's
   review. Correction to the log line above: novelty re-picks are higher than from unsteered on all four models (Granite
   15% vs 4%), so the relative effect holds; only its level differs.
+- 2026-12-15: found in VSS-11: models often take the first item of the shuffled menu (Qwen3-8B ~51-54%, Qwen paraphrase
+  36%, Granite 27%, MiniCPM 39%, Gemma ~6% = chance). Pick shares in this report mix deliberate and position picks;
+  take rates are unaffected. To be addressed in the report after discussing with Francisco.

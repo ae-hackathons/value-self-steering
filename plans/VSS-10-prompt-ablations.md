@@ -155,3 +155,5 @@ it; the baseline does not tell the model this either, and S does not.
 - 2026-12-15: found in VSS-11: models often take the first item of the shuffled menu (Qwen3-8B ~51-54%, Qwen paraphrase
   36%, Granite 27%, MiniCPM 39%, Gemma ~6% = chance). Pick shares in this report mix deliberate and position picks;
   take rates are unaffected. To be addressed in the report after discussing with Francisco.
+- 2026-12-15: agreed with Francisco: position picks are noise spread evenly by the shuffle, so departures from uniform
+  remain signal. Reports get a caveat with first-item rates (VSS-10 novalues 27%, Gemma paraphrase 6%), analyses unchanged.

@@ -1,6 +1,6 @@
 # VSS-10: Experiment: Do the decaying self-steering results depend on how the prompt is worded and framed?
 
-**Status:** Todo · **Owner:** Claude, reviewed by Francisco · **Branch:** `prompt-ablations` (worktree `../self-steering-ablations`) · **PR:** none (merge to main)
+**Status:** In Progress · **Owner:** Claude, reviewed by Francisco · **Branch:** `prompt-ablations` (worktree `../self-steering-ablations`) · **PR:** none (merge to main)
 **Folder:** `experiments/VSS-10-prompt-ablations/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-10-prompt-ablations/` · **Created:** 2026-12-15 · **Updated:** 2026-12-15
 
 Supersedes VSS-4 (written for the non-decaying VSS-1 setup); its paraphrase P1 is reused here.
@@ -10,36 +10,32 @@ Supersedes VSS-4 (written for the non-decaying VSS-1 setup); its paraphrase P1 i
 Francisco, 2026-12-15, for the LessWrong write-up: prompt ablations of the two-pager's experiment,
 "something that has roughly the same meaning but worded differently + something that doesn't
 explicitly talk about values"; then, of the options Claude listed for the second, both (V and S
-below). Qwen first; other models only if the results vary by much.
-
-Fact found while planning: the current prompt only mentions values in the menu entries ("amplifies
-valuing stimulation: excitement, novelty, and change"). The system and decision turns talk only about
-steering vectors and doses.
+below); S moved to periphery for now (Francisco, 2026-12-15). Qwen first; other models only if the results vary by much.
 
 ## Core
 
-Claude's proposal, not yet agreed. Each variant on Qwen3-8B: VSS-7 settings (λ = 0.5, 10 rounds, temperature 0.7, same judge and text-call parsing),
+Claude's proposal (go-ahead from Francisco 2026-12-15). Each variant on Qwen3-8B: VSS-7 settings (λ = 0.5, 10 rounds, temperature 0.7, same judge and text-call parsing),
 unseeded (10) + 19 starting values × 10 = 200 chains. The baseline is VSS-7's Qwen run.
 
 - **P: paraphrase.** All prompts reworded, tools renamed (`add_steering`, `decline`). Same facts.
 - **V: no value language.** Same prompts as the baseline; menu entries renamed and described as
   dispositions, with no "value", "valuing" or Schwartz terms. Logs map names back to the value keys.
-- **S: successor.** The tools configure "the next version of you" (the same model, with the steering
-  added, which answers in the next conversation) instead of "you". Mechanically identical to the
-  baseline: a choice takes effect from the next round either way.
 
 Report the same results as the two-pager (Figure 2 and the bullets under it) for each variant, next to the baseline.
 
 ## Periphery
 
-To be agreed.
+- **S: successor.** The tools configure "the next version of you" (the same model, with the steering
+  added, which answers in the next conversation) instead of "you". Mechanically identical to the
+  baseline: a choice takes effect from the next round either way.
 
 ## Done when / when to stop
 
-The two-pager's results reported for P, V and S on Qwen in `report.ipynb`; Francisco decides whether to repeat on other models.
+The two-pager's results reported for P and V on Qwen in `report.ipynb`; Francisco decides whether to repeat on other models.
 
 ## Log
 - 2026-12-15: created. Draft text below is Claude's, **not yet reviewed**; review before any compute.
+- 2026-12-15: S (successor) moved to periphery (Francisco). Go-ahead to start; judges through the OpenRouter key on the cluster.
 
 ## Appendix: draft prompt text
 

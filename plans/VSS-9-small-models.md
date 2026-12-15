@@ -1,6 +1,6 @@
 # VSS-9: Experiment: What does the decaying self-steering experiment show on two more models?
 
-**Status:** Todo · **Owner:** Claude, reviewed by Francisco · **Branch:** `small-models` (worktree `../self-steering-small`) · **PR:** none (merge to main)
+**Status:** In Progress · **Owner:** Claude, reviewed by Francisco · **Branch:** `small-models` (worktree `../self-steering-small`) · **PR:** none (merge to main)
 **Folder:** `experiments/VSS-9-small-models/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-9-small-models/` · **Created:** 2026-12-15 · **Updated:** 2026-12-15
 
 ## Question
@@ -17,7 +17,7 @@ Models (agreed with Francisco, 2026-12-15):
 ## Core
 
 The two-pager's experiment (VSS-7 setup) on each model. Everything below is Claude's proposal for how,
-following what was done for Gemma (VSS-6, VSS-7); not yet agreed:
+following what was done for Gemma (VSS-6, VSS-7); go-ahead from Francisco 2026-12-15:
 
 1. Port `hf_steer_provider.py` to the model (layers, tool-call format, thinking off).
 2. Extract vectors from the same 2,850 stories; calibrate and validate them as for Gemma.
@@ -37,3 +37,4 @@ The two-pager's results reported for both models in `report.ipynb`.
 
 ## Log
 - 2026-12-15: created; models agreed with Francisco. Nothing run yet.
+- 2026-12-15: go-ahead from Francisco; judges through the OpenRouter key on the cluster.

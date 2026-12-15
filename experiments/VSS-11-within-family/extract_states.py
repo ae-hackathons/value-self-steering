@@ -69,7 +69,7 @@ def doses(active: list[dict]) -> dict[str, float]:
 p = argparse.ArgumentParser()
 p.add_argument("--only", help="only runs whose folder contains one of these (comma-separated)")
 p.add_argument("--skip", help="skip runs whose folder contains one of these (comma-separated)")
-p.add_argument("--out", default=str(LOGS / "VSS-9" / "states.parquet"))
+p.add_argument("--out", default=str(LOGS / "VSS-11" / "states.parquet"))
 p.add_argument("--merge", nargs="*", default=[], help="extra parquet tables to append (built elsewhere)")
 a = p.parse_args()
 only = [x for x in (a.only or "").split(",") if x]

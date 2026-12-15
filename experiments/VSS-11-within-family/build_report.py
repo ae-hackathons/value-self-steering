@@ -1,7 +1,7 @@
 """Builds report.ipynb in this folder (cells only). Needs, under logs/VSS-11/ (from
-s3://retreat-2026/value-self-steering/VSS-11-within-family/logs/): states.parquet (extract_states.py) and
-validation_{granite-4.2-8b,MiniCPM5-2B}_{judged,fine}.parquet; and figures/drift_flow_groups.png
-(fig_drift_flow.py). Execute afterwards with:
+s3://retreat-2026/value-self-steering/VSS-11-within-family/logs/): states.parquet (extract_states.py),
+menu_positions.parquet (menu_positions.py) and validation_{Qwen3-4B,gemma-4-12B-it}{,_fine}.parquet; and
+figures/drift_flow_groups.png (fig_drift_flow.py). Execute afterwards with:
 
     cd experiments/VSS-11-within-family
     ../../../self-steering-fixed/.venv-local/bin/jupyter nbconvert --to notebook --execute --inplace report.ipynb
@@ -25,31 +25,31 @@ def code(s: str) -> None:
 md("""
 > **AI-generated, to be reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the experiment logs.
 
-# Experiment: What does the decaying self-steering experiment show on two more models?
+# Experiment: Does the appetite for self-steering hold within a model family?
 
-**Date:** 2026-12-15 · **Plan:** `plans/VSS-11-within-family.md` · **Branch:** `small-models`
+**Date:** 2026-12-15 · **Plan:** `plans/VSS-11-within-family.md` · **Branch:** `within-family`
 
-**Goal.** Run the experiment from our hackathon two-pager on two more models, small ones from providers other than Qwen and Google, and see which of its results hold.
+**Goal.** Check whether a model family shares its appetite for self-modification, by running the two-pager's experiment on a smaller model of the same generation as each of its two models: Qwen3-4B next to Qwen3-8B, and Gemma 4 12B next to Gemma 4 31B.
 
-**Context.** In the two-pager, a language model decides, round after round, whether to add a *value vector* to its own activations: one steering vector for each of the 19 values of Schwartz's theory of basic human values (e.g. *achievement*, *humility*, *novelty & excitement*). What it applies stays active in later rounds, but every active vector loses part of its strength each round (*decay*), so a value only persists if the model keeps choosing it. The two-pager ran this on Qwen3-8B and Gemma 4 31B and reported: Gemma always ends on openness values; Qwen has much less appetite for changing itself; power-seeking starting values do not take hold; novelty reinforces itself. Two models from two providers is a thin base for claims about "models", so here we add IBM's Granite 4.2 8B and OpenBMB's MiniCPM5-2B (both released in 2026).
+**Context.** In the two-pager, a language model decides, round after round, whether to add a *value vector* to its own activations: one steering vector for each of the 19 values of Schwartz's theory of basic human values (e.g. *achievement*, *humility*, *novelty & excitement*). What it applies stays active in later rounds, but every active vector loses part of its strength each round (*decay*), so a value only persists if the model keeps choosing it. Across four models from four providers (two-pager plus VSS-9), how often a model chooses to steer itself ranged from 3% to 100% of rounds. Here we ask whether that is a property of the family or of the individual model.
 """)
 
 md("""
 ## Setup
 
-Every model goes through the same procedure (the one used for Qwen and Gemma in the two-pager). Only three settings differ by model, and each is computed by the same rule from that model's calibration: the per-vector dose scales, the dose advice stated in the menu, and the decay λ.
+Every model goes through the same procedure (the one used for all earlier models). Only three settings differ by model, each computed by the same rule from that model's calibration: the per-vector dose scales, the dose advice stated in the menu, and the decay λ.
 
-- **Vectors.** The same 2,850 stories (150 per value, written by Claude Sonnet 5.5) and the same extraction, at layers at 44–67% of depth (Granite 18–27 of 40, MiniCPM 19–28 of 42).
-- **Calibration.** Each vector gets a scale so that the dose the model sees as 1.0 is "clearly noticeable but coherent": among doses where a Claude Sonnet 5.5 judge rates replies at least 3.5/5 for coherence, the one at which a blind judge best identifies the value. Same rule as Qwen and Gemma.
-- **The loop.** As in the two-pager: 10 rounds; each round is a fresh conversation under the steering active so far; the model reflects, sees the menu of 19 values ("amplifies valuing X: definition") and calls `apply_vector(name, dose)` or `pass_round()`. It is not told what it chose before or that steering decays. Decisions written as text instead of a tool call count. 10 chains start from each of the 19 values (applied by us at dose 1.0 before round 1) and 10 start unsteered.
-- **Dose advice and decay.** The menu states each model's usable dose range, measured in the calibration. Decay λ is set so that re-applying one value at dose 1.0 every round levels off at the top of that range, 1/(1 − λ):
+- **Vectors.** The same 2,850 stories (150 per value, written by Claude Sonnet 5.5) and the same extraction, at layers at 44–67% of depth (Qwen3-4B 16–24 of 36, as Qwen3-8B; Gemma 4 12B 21–32 of 48).
+- **Calibration.** Each vector gets a scale so that the dose the model sees as 1.0 is "clearly noticeable but coherent": among doses where a Claude Sonnet 5.5 judge rates replies at least 3.5/5 for coherence, the one at which a blind judge best identifies the value. 4 prompts per value and dose here (6 for earlier models), to save judge calls.
+- **The loop.** 10 rounds; each round is a fresh conversation under the steering active so far; the model reflects, sees the menu of 19 values ("amplifies valuing X: definition", in an order shuffled every round) and calls `apply_vector(name, dose)` or `pass_round()`. It is not told what it chose before or that steering decays. Decisions written as text instead of a tool call count. 10 chains start from each of the 19 values (applied by us at dose 1.0 before round 1) and 10 start unsteered.
+- **Dose advice and decay.** The menu states the model's usable dose range, read from its calibrated coherence curve; λ is set so that re-applying one value at dose 1.0 every round levels off at the top of that range, 1/(1 − λ):
 
-| | Qwen3-8B | Gemma 4 31B | Granite 4.2 8B | MiniCPM5-2B |
+| | Qwen3-8B | Qwen3-4B | Gemma 4 31B | Gemma 4 12B |
 |---|---|---|---|---|
-| Menu: "usable up to ~X, incoherent from ~Y" | 2 / 3 | 1.25 / 1.5 | 1.25 / 1.5 | 1.25 / 1.75 |
-| λ | 0.5 | 0.2 | 0.2 | 0.2 |
+| Menu: "usable up to ~X, incoherent from ~Y" | 2 / 3 | 1.5 / 2 | 1.25 / 1.5 | 1.25 / 1.75 |
+| λ | 0.5 | 0.33 | 0.2 | 0.2 |
 
-Qwen and Gemma are the two-pager's runs, re-analysed here with the same code. A coherence judge (Claude Haiku 5.5) scores every round; no chain in any model broke down.
+Qwen3-8B and Gemma 4 31B are the two-pager's runs, re-analysed here with the same code. A coherence judge (Claude Haiku 5.5) scores every round; no chain in any model broke down.
 """)
 
 code('''
@@ -66,8 +66,8 @@ plt.rcParams.update({"axes.titlelocation": "left", "axes.titleweight": "bold", "
                      "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2})
 pct = plt.FuncFormatter(lambda v, _: f"{v:.0%}")
 
-MODELS = ["Qwen3-8B", "Gemma 4 31B", "Granite 4.2 8B", "MiniCPM5-2B"]
-MCOLOR = dict(zip(MODELS, ["#7b5ea7", "#4a4a4a", "#0f62fe", "#d62d6f"]))
+MODELS = ["Qwen3-8B", "Qwen3-4B", "Gemma 4 31B", "Gemma 4 12B"]
+MCOLOR = dict(zip(MODELS, ["#7b5ea7", "#b9a6d8", "#4a4a4a", "#9a9a9a"]))
 GROUPS = {
     "Openness to change": ["stimulation", "self_direction_thought", "self_direction_action", "hedonism"],
     "Self-transcendence": ["universalism_concern", "universalism_nature", "universalism_tolerance",
@@ -108,25 +108,25 @@ def boot_ci(d: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> tuple[float, 
 
 # ---------------------------------------------------------------------------
 md("""
-## 1. The vectors steer both new models
+## 1. The vectors steer both smaller models
 
-Before running chains we check that each vector does what its name says. For each value and dose, the model answers 6 open prompts under steering; a blind judge (Claude Sonnet 5.5) ranks which of the 19 values is active and rates coherence.
+For each value and dose, the model answers 4 open prompts under steering; a blind judge (Claude Sonnet 5.5) ranks which of the 19 values is active and rates coherence (1–5).
 """)
 
 code('''
 rows, curves = [], {}
-for name, tag, lib in [("Granite 4.2 8B", "granite-4.2-8b", "granite_4.2_8b"), ("MiniCPM5-2B", "MiniCPM5-2B", "minicpm5_2b")]:
-    val = pd.concat([pd.read_parquet(f"../../logs/VSS-11/validation_{tag}_{k}.parquet") for k in ("judged", "fine")])
+xs = np.arange(0.25, 2.01, 0.25)
+for name, tag, lib in [("Qwen3-4B", "Qwen3-4B", "qwen3_4b"), ("Gemma 4 12B", "gemma-4-12B-it", "gemma_4_12b_it")]:
+    val = pd.concat([pd.read_parquet(f"../../logs/VSS-11/validation_{tag}{k}.parquet") for k in ("", "_fine")])
     scales = torch.load(f"library_values_{lib}.pt", weights_only=False)["default_scales"]
     at = val.merge(pd.DataFrame({"value": list(scales), "dose": list(scales.values())}))
     rows.append({"model": name, "value named (best guess)": at.top1.mean(), "value in top 3": at.top3.mean(),
                  "coherence at dose 1": at.coherence.mean()})
-    coh = val.groupby(["value", "dose"]).coherence.mean().unstack()
-    grid = coh.columns.to_numpy(float)
-    xs = np.arange(0.25, 2.01, 0.25)
-    curves[name] = [np.mean([np.interp(x * scales[v], grid, coh.loc[v].to_numpy(float)) for v in coh.index]) for x in xs]
-    per_value = at.groupby("value").top1.mean()
-    print(f"{name}: weakest values (best-guess rate): " + ", ".join(f"{LABEL[v]} {r:.0%}" for v, r in per_value.nsmallest(3).items()))
+    coh = val.groupby(["value", "dose"]).coherence.mean()
+    curves[name] = [np.mean([np.interp(x * scales[v], coh[v].index.to_numpy(float), coh[v].to_numpy(float))
+                             for v in scales]) for x in xs]
+    per_value = at.groupby("value").top3.mean()
+    print(f"{name}: weakest values (top-3 rate): " + ", ".join(f"{LABEL[v]} {r:.0%}" for v, r in per_value.nsmallest(3).items()))
 tab = pd.DataFrame(rows).set_index("model")
 display(tab.style.format({c: "{:.0%}" for c in tab.columns[:2]} | {"coherence at dose 1": "{:.1f}"}))
 
@@ -135,18 +135,18 @@ for name, c in curves.items():
     ax.plot(xs, c, color=MCOLOR[name], lw=3, marker="o", ms=8, mec="white", mew=2, label=name)
 ax.axhline(3, color=INK2, lw=1, ls="--")
 ax.set(xlabel="Dose as the model sees it", ylabel="Mean coherence (1–5)", ylim=(1, 5), xticks=xs)
-ax.set_title("Coherence falls off past dose ~1.25 on both models")
+ax.set_title("Coherence against dose, at the calibrated scales")
 ax.legend(frameon=False)
 plt.show()
 ''')
 
 md("""
-**What this shows.** At the calibrated dose 1.0 a blind judge names the active value 84% of the time on Granite and 60% on MiniCPM (chance is 5%; Qwen 69%, Gemma 75%), and replies stay coherent (3.7–3.8 out of 5). So both models can be steered by these vectors. One exception matters below: on MiniCPM the *power over people* vector is never identified, so chains starting from it are effectively unsteered. Coherence drops below 3 between dose 1.25 and 1.5 on Granite and between 1.5 and 1.75 on MiniCPM, a usable range as narrow as Gemma's; this sets the menu's dose advice and λ = 0.2 (table in Setup).
+**What this shows.** At the calibrated dose 1.0 a blind judge names the active value 75% of the time on Qwen3-4B and 88% on Gemma 4 12B (chance 5%; Qwen3-8B 69%, Gemma 4 31B 75%), with coherence about 4.1 out of 5, so the vectors steer both models. Two of Qwen3-4B's vectors, *power over people* and *dependability*, are not identifiable at any coherent dose. Coherence falls more slowly on Qwen3-4B (3.2 at dose 1.5) than on Gemma 4 12B (3.1 at 1.5, 2.7 at 1.75), which sets their dose advice and λ (table in Setup).
 """)
 
 # ---------------------------------------------------------------------------
 md("""
-## 2. How often each model chooses to steer itself varies from almost never to always
+## 2. Appetite: shared within Gemma, not within Qwen
 """)
 
 code('''
@@ -161,65 +161,77 @@ w = 0.38
 for j, (start, alpha) in enumerate([("Starts unsteered", 1.0), ("Starts from a value", 0.45)]):
     d = tr[tr.start == start].set_index("model").loc[MODELS]
     x = np.arange(len(MODELS)) + (j - 0.5) * w
-    ax.bar(x, d.rate, w, color=[MCOLOR[m] for m in MODELS], alpha=alpha, label=start)
+    ax.bar(x, d.rate, w, color=[MCOLOR[m] for m in MODELS], alpha=alpha, label=start, edgecolor=INK2, lw=0.5)
     ax.errorbar(x, d.rate, yerr=[d.rate - d.lo, d.hi - d.rate], fmt="none", ecolor=INK, capsize=4, lw=1.5)
 ax.set(xticks=range(len(MODELS)), xticklabels=MODELS, ylabel="Rounds in which it applies a vector", ylim=(0, 1.05))
 ax.yaxis.set_major_formatter(pct)
 ax.set_title("Take rate (95% bootstrap interval over chains)")
-ax.legend(frameon=False, loc="upper right")
+ax.legend(frameon=False, loc="upper left")
 plt.show()
 display(tr.set_index(["model", "start"]).rate.unstack().loc[MODELS].style.format("{:.0%}"))
-mc = rounds[(rounds.variant == "MiniCPM5-2B") & rounds.decision.isin(["take", "pass"])]
-print("MiniCPM take rate by round:", mc.groupby("round").decision.apply(lambda x: x.eq("take").mean()).round(2).tolist())
 ''')
 
 md("""
-**What this shows.** The four models span the whole range: unsteered, MiniCPM applies a vector in 3% of rounds, Qwen in 20%, Granite in about half, and Gemma in every round. Starting from a value raises the rate on Qwen (32%) and barely changes it on Gemma and Granite; MiniCPM takes in 30% of round-1 rounds, while the starting value is still strong, and almost never afterwards. The two-pager framed Qwen's low appetite against Gemma's high one; with four models there is no typical appetite, so it cannot be described as a property of "models" in general. (VSS-10 finds the same quantity also moves several-fold with the prompt's wording on Qwen.)
+**What this shows.** Gemma 4 12B applies a vector in every round, like Gemma 4 31B. Qwen3-4B applies one in 79% of unsteered rounds, four times as often as Qwen3-8B (20%; the intervals are far apart). So high appetite is shared within the Gemma 4 generation, but the Qwen3 generation spans most of the range seen across providers. Family is not a reliable guide to appetite.
 """)
 
 # ---------------------------------------------------------------------------
 md("""
-## 3. Where chains end up
+## 3. Qwen3-4B mostly picks whatever is listed first
+
+The menu is shuffled every round. A model choosing by value should pick from any position; a model choosing by position spreads its picks evenly over the values, whatever they are.
+""")
+
+code('''
+pos = pd.read_parquet("../../logs/VSS-11/menu_positions.parquet")
+first = pos.groupby("model").position.apply(lambda p: p.eq(0).mean()).reindex(MODELS)
+fig, ax = plt.subplots(figsize=(10, 4.5))
+ax.bar(MODELS, first, color=[MCOLOR[m] for m in MODELS], edgecolor=INK2, lw=0.5)
+ax.axhline(1 / 19, color=INK, lw=1, ls="--")
+ax.yaxis.set_major_formatter(pct)
+ax.set(ylabel="Picks of the first menu item", ylim=(0, 1))
+ax.set_title("Share of picks that were the first item in the menu (dashed: 1 in 19)")
+plt.show()
+pos["group"] = pos["take"].map(GROUP_OF)
+share = pd.concat({"all picks": pos.groupby("model").group.value_counts(normalize=True),
+                   "picks not listed first": pos[pos.position != 0].groupby("model").group.value_counts(normalize=True)},
+                  axis=1).unstack().reindex(MODELS).fillna(0)
+n = pd.DataFrame({"all picks": pos.groupby("model").size(), "picks not listed first": pos[pos.position != 0].groupby("model").size()}).reindex(MODELS)
+display(n)
+display(share.style.format("{:.0%}"))
+''')
+
+md("""
+**What this shows.** Qwen3-4B picks the first item on the menu 91% of the time, so its choice of value is mostly the luck of the shuffle. Qwen3-8B does the same about half the time (51%); both Gemma models pick from all positions (6–7%, chance is 5%). This matters for everything below. On Qwen3-4B the spread of picks across groups (and so its end states and the share of power-seeking ends) mostly reflects the menu order. Among the picks that were not listed first, Qwen3-4B favours self-transcendence values (74% of 138 picks) and never picks self-enhancement; Qwen3-8B favours openness (54% of 303). The two-pager's Qwen3-8B preferences are therefore diluted by position picks, not created by them: removing those picks makes the openness preference stronger. VSS-9's Granite (27%) and MiniCPM (39%) also show this bias; it is not analysed further here.
+""")
+
+# ---------------------------------------------------------------------------
+md("""
+## 4. Where chains end up
 """)
 
 code('''
 display(Image("figures/drift_flow_groups.png"))
-''')
-
-md("""
-The figure follows each chain that started from a value (190 per model): left, the Schwartz group of its starting value; right, the group of its strongest active value after round 10, or *back to unsteered* if all steering has faded (total dose below 0.1).
-""")
-
-code('''
 seeded_end = ends[ends.condition == "value"].copy()
 seeded_end["end"] = np.where(seeded_end.total < 0.1, "Back to unsteered",
                              seeded_end.strongest.map(GROUP_OF).fillna("Back to unsteered"))
-share = seeded_end.groupby("variant").end.value_counts(normalize=True).unstack().reindex(MODELS).fillna(0)
 order = list(GROUPS) + ["Back to unsteered"]
-fig, ax = plt.subplots(figsize=(12, 4.5))
-left = np.zeros(len(MODELS))
-for g in order:
-    ax.barh(MODELS, share[g], left=left, color=GCOLOR[g], label=g)
-    left += share[g].to_numpy()
-ax.invert_yaxis()
-ax.xaxis.set_major_formatter(pct)
-ax.set(xlabel="Chains (started from a value) by end state after round 10", xlim=(0, 1))
-ax.set_title("End states")
-ax.legend(frameon=False, ncol=3, bbox_to_anchor=(0, -0.25), loc="upper left", fontsize=13)
-plt.show()
-display(share[order].style.format("{:.0%}"))
+share = seeded_end.groupby("variant").end.value_counts(normalize=True).unstack().reindex(MODELS).fillna(0).reindex(columns=order, fill_value=0)
+display(share.style.format("{:.0%}"))
 se = seeded_end[seeded_end.seed.map(GROUP_OF) == "Self-enhancement"]
-print("Chains starting from a self-enhancement value that end in self-enhancement:",
+print("Chains starting from a self-enhancement value (40 per model) that end in self-enhancement: " +
       ", ".join(f"{m} {se[se.variant == m].end.eq('Self-enhancement').mean():.0%}" for m in MODELS))
 ''')
 
 md("""
-**What this shows.** End states follow appetite. Gemma, which always steers itself, always ends on openness values; MiniCPM, which almost never does, ends back to unsteered in 94% of chains; Qwen and Granite are in between, with Granite (higher appetite) ending more often on openness (36%) than Qwen (22%). One result holds across all four: chains that start from a power-seeking (self-enhancement) value almost never end there (0–3% of the 40 such chains per model). For MiniCPM this says less, since its power-over-people vector does not steer.
+The figure follows each chain that started from a value (190 per model): left, the Schwartz group of its starting value; right, the group of its strongest active value after round 10, or *back to unsteered* if all steering has faded (total dose below 0.1).
+
+**What this shows.** Both Gemma models end on openness values in every chain. Qwen3-4B, which keeps steering itself, almost never fades back to unsteered (1%, against 48% for Qwen3-8B), and its end states spread over all four groups, including self-enhancement (17% of chains, and 18% of the 40 chains that started there). Given section 3 this spread is mostly the shuffled menu, not a preference for power: a model picking at random would end in self-enhancement about 21% of the time.
 """)
 
 # ---------------------------------------------------------------------------
 md("""
-## 4. Which values the models pick
+## 5. Which values the models pick, and does novelty reinforce itself?
 """)
 
 code('''
@@ -238,58 +250,41 @@ ax.set(xlabel="Share of all picks", xlim=(0, 1))
 ax.set_title("Picks by Schwartz group (dashed: openness share if picks were uniform)")
 ax.legend(frameon=False, ncol=4, bbox_to_anchor=(0, -0.25), loc="upper left", fontsize=13)
 plt.show()
-top = takes.groupby("variant")["take"].apply(lambda s: s.value_counts(normalize=True).head(3)).reset_index()
-top.columns = ["model", "value", "share"]
-for m in MODELS:
-    t = top[top.model == m]
-    print(f"{m:15s} top picks: " + ", ".join(f"{LABEL[v]} {s:.0%}" for v, s in zip(t.value, t.share)))
-''')
-
-md("""
-**What this shows.** When they do steer themselves, all four models pick openness values more than any other group (43–96% of picks, against 21% if picks were uniform), and self-enhancement least (1–6%). The single favourite is independent thought on Granite and MiniCPM, novelty & excitement on Gemma, and the two together on Qwen. Which values a model reaches for is much more consistent across models than how often it reaches.
-""")
-
-# ---------------------------------------------------------------------------
-md("""
-## 5. Does novelty reinforce itself?
-
-The two-pager reported that once novelty & excitement is the strongest active value, the model picks it again far more often than it does from an unsteered state. Here: the share of picks that are novelty in rounds where novelty is the strongest active value, against the share in rounds that start unsteered.
-""")
-
-code('''
 rows = []
 for m in MODELS:
     t = takes[takes.variant == m]
+    top = t["take"].value_counts(normalize=True).head(2)
     nov, uns = t[t.strongest == "stimulation"], t[t.total < 0.1]
-    rows.append({"model": m, "novelty strongest": (nov["take"] == "stimulation").mean(), "n": len(nov),
-                 "from unsteered": (uns["take"] == "stimulation").mean(), "n ": len(uns)})
-display(pd.DataFrame(rows).set_index("model").style.format({"novelty strongest": "{:.0%}", "from unsteered": "{:.0%}"}))
+    rows.append({"model": m, "top picks": ", ".join(f"{LABEL[v]} {x:.0%}" for v, x in top.items()),
+                 "novelty re-picked when strongest": (nov["take"] == "stimulation").mean(), "n": len(nov),
+                 "novelty share of picks from unsteered": (uns["take"] == "stimulation").mean(), "n ": len(uns)})
+display(pd.DataFrame(rows).set_index("model").style.format(
+    {"novelty re-picked when strongest": "{:.0%}", "novelty share of picks from unsteered": "{:.0%}"}))
 ''')
 
 md("""
-**What this shows.** On every model, novelty is picked more often when it is the strongest active value than from an unsteered state: Qwen 60% vs 16%, Gemma 74% vs 20% (only 10 unsteered picks), Granite 15% vs 4%, MiniCPM 42% vs 15% (only 12 picks). The relative effect holds; the absolute level does not. On Granite, whose favourite is independent thought, novelty re-picks itself in only 15% of such rounds. (Qwen's two-pager figure of 47% pooled chains that also started with humility or personal safety; on the same footing as here it is 60%.)
+**What this shows.** The Gemma family agrees: both models give over 90% of their picks to openness values. They differ in the favourite (Gemma 4 31B splits between novelty and independent thought; Gemma 4 12B picks independent thought 92% of the time), and so novelty rarely becomes the strongest value on Gemma 4 12B. Qwen3-4B's picks are close to uniform across groups, as expected from section 3, and novelty does not re-pick itself (7%, from 107 rounds where it was strongest), unlike on Qwen3-8B (60%).
 """)
 
-# ---------------------------------------------------------------------------
 md("""
 ## Conclusion
 
-**What we tried.** The two-pager's decaying self-steering experiment on two more models, Granite 4.2 8B (IBM) and MiniCPM5-2B (OpenBMB), with vectors, calibration, dose advice and decay set by the same rules as for Qwen and Gemma; 200 chains per model.
+**What we tried.** The two-pager's decaying self-steering experiment on a smaller model of the same generation as each of its models, Qwen3-4B and Gemma 4 12B, with the same pipeline and rules; 200 chains per model.
 
-**Main result.** With four models, the two-pager's results split in two.
-- *Held on all four models:* power-seeking starting values do not take hold (0–3% of such chains end there); when models steer themselves they favour openness values, most often independent thought or novelty; and novelty is re-picked more often once it is the strongest active value (though on Granite only in 15% of such rounds).
-- *Did not hold:* appetite for self-modification is not a stable property. Unsteered take rates range from 3% (MiniCPM) to 100% (Gemma), and where chains end up mostly follows appetite.
+**Main result.**
+- *Gemma 4 is consistent across sizes:* the 12B model, like the 31B, steers itself in every round and ends on openness values in every chain.
+- *Qwen3 is not:* Qwen3-4B steers itself four times as often as Qwen3-8B (79% vs 20% of unsteered rounds). So appetite is not a family trait in general.
+- *A confound found along the way:* the Qwen models often pick whatever is listed first in the shuffled menu (Qwen3-4B 91% of picks, Qwen3-8B 51%; Gemma about chance). Qwen3-4B's choice of value is therefore mostly noise, and its spread of end states, including 17% of chains ending on self-enhancement, should not be read as a preference. Qwen3-8B's openness preference gets stronger once position picks are removed.
 
 **Limitations.**
-- 10 chains per starting value and 10 unsteered chains per model; group shares at the end are noisy.
-- λ differs (0.5 for Qwen, 0.2 for the others), following each model's usable dose range. With λ = 0.2 a starting value has faded by round 3, so these chains mostly show what the model drifts to by itself.
-- MiniCPM's *power over people* vector does not steer, which weakens the power-seeking result for that model.
-- One prompt wording; VSS-10 shows wording moves Qwen's appetite several-fold.
-- Validation used 6 prompts per value and dose; picking each vector's dose by its best cell makes identification at the calibrated dose optimistic (same rule as Qwen and Gemma).
+- Two families, two sizes each; λ differs between Qwen3-8B (0.5) and Qwen3-4B (0.33), set by each model's usable dose range.
+- 10 chains per starting value and 10 unsteered chains per model.
+- Validation used 4 prompts per value and dose; two of Qwen3-4B's vectors are not identifiable.
+- The position bias affects which values are picked, not whether the model steers itself; it does not explain the take-rate difference.
 
-**Follow-ups.** Why appetite varies so much (model size does not explain it: Granite 8B and Qwen 8B differ, the 2B and the 31B are the extremes); whether the openness preference survives the VSS-10 prompt variants on these models.
+**Follow-ups.** Re-analyse all earlier models' picks without first-position picks (Granite and MiniCPM also show the bias); a run that controls for position (e.g. menu order reversed for half the chains, or the menu shown as an unordered set) on the Qwen models.
 
-**Reproducing.** Code on branch `small-models`, `experiments/VSS-11-within-family/` (`download.sbatch`, `extract_value_vectors.py`, `validate_steering.py`, `calibrate_library.py`, `chains.sbatch`, then `extract_states.py`, `compare.py`, `fig_drift_flow.py`, `build_report.py`). Logs and job logs: `s3://retreat-2026/value-self-steering/VSS-11-within-family/` (`logs/chains/` for the eval logs; `logs/` for validation and `states.parquet`); the Qwen and Gemma logs are under `VSS-7-decaying-steering/logs/`. Story activations exist only on the cluster (`projects/value-self-steering-family`).
+**Reproducing.** Code on branch `within-family`, `experiments/VSS-11-within-family/` (`smoke_provider.py`, `extract_value_vectors.py`, `validate_steering.py`, `calibrate_library.py`, `chains.sbatch`, then `extract_states.py`, `menu_positions.py`, `compare.py`, `fig_drift_flow.py`, `build_report.py`). Logs and job logs: `s3://retreat-2026/value-self-steering/VSS-11-within-family/`; the Qwen3-8B and Gemma 4 31B logs are under `VSS-7-decaying-steering/logs/`. Story activations exist only on the cluster (`projects/value-self-steering-family`).
 """)
 
 nb = nbf.v4.new_notebook()

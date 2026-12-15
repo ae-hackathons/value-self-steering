@@ -39,6 +39,9 @@ RUNS = [
       for d in ["unseeded"] + [f"seeded-{i}" for i in range(7)]],
     *[(f"VSS-11/{m}/part-{i}", name, name, None) for m, name in [("qwen3_4b", "Qwen3-4B"),
                                                                 ("gemma4_12b", "Gemma 4 12B")] for i in range(3)],
+    # extension (more_chains.sbatch): extra Qwen3 chains, same settings, sample ids from 10 on
+    *[(f"VSS-11/more/qwen3_4b/part-{i}", "Qwen3-4B", "Qwen3-4B", None) for i in range(12)],
+    *[(f"VSS-11/more/qwen3_8b/part-{i}", "Qwen3-8B", "Qwen3-8B", 0.5) for i in range(5)],
 ]
 
 

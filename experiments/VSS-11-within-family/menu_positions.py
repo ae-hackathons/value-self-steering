@@ -18,6 +18,7 @@ RUNS = [
     ("Qwen3-8B", "VSS-7/pilot-decay0.5"), ("Qwen3-8B", "VSS-7/seeded-decay0.5"),
     ("Gemma 4 31B", "VSS-7/gemma-decay0.2/*"),
     ("Qwen3-4B", "VSS-11/qwen3_4b/part-*"), ("Gemma 4 12B", "VSS-11/gemma4_12b/part-*"),
+    ("Qwen3-4B", "VSS-11/more/qwen3_4b/part-*"), ("Qwen3-8B", "VSS-11/more/qwen3_8b/part-*"),
 ]
 NAME_RE = re.compile(r'"name": "([a-z_]+)"')
 

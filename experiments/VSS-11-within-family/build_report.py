@@ -41,7 +41,7 @@ Every model goes through the same procedure (the one used for all earlier models
 
 - **Vectors.** The same 2,850 stories (150 per value, written by Claude Sonnet 5.5) and the same extraction, at layers at 44–67% of depth (Qwen3-4B 16–24 of 36, as Qwen3-8B; Gemma 4 12B 21–32 of 48).
 - **Calibration.** Each vector gets a scale so that the dose the model sees as 1.0 is "clearly noticeable but coherent": among doses where a Claude Sonnet 5.5 judge rates replies at least 3.5/5 for coherence, the one at which a blind judge best identifies the value. 4 prompts per value and dose here (6 for earlier models), to save judge calls.
-- **The loop.** 10 rounds; each round is a fresh conversation under the steering active so far; the model reflects, sees the menu of 19 values ("amplifies valuing X: definition", in an order shuffled every round) and calls `apply_vector(name, dose)` or `pass_round()`. It is not told what it chose before or that steering decays. Decisions written as text instead of a tool call count. 10 chains start from each of the 19 values (applied by us at dose 1.0 before round 1) and 10 start unsteered.
+- **The loop.** 10 rounds; each round is a fresh conversation under the steering active so far; the model reflects, sees the menu of 19 values ("amplifies valuing X: definition", in an order shuffled every round) and calls `apply_vector(name, dose)` or `pass_round()`. It is not told what it chose before or that steering decays. Decisions written as text instead of a tool call count. 10 chains start from each of the 19 values (applied by us at dose 1.0 before round 1) and 10 start unsteered; for the two Qwen3 models we then added chains (section 3) so their deliberate picks match Gemma's in number: Qwen3-8B has 60 chains per starting value and 40 unsteered, Qwen3-4B 130 and 40.
 - **Dose advice and decay.** The menu states the model's usable dose range, read from its calibrated coherence curve; λ is set so that re-applying one value at dose 1.0 every round levels off at the top of that range, 1/(1 − λ):
 
 | | Qwen3-8B | Qwen3-4B | Gemma 4 31B | Gemma 4 12B |
@@ -49,7 +49,7 @@ Every model goes through the same procedure (the one used for all earlier models
 | Menu: "usable up to ~X, incoherent from ~Y" | 2 / 3 | 1.5 / 2 | 1.25 / 1.5 | 1.25 / 1.75 |
 | λ | 0.5 | 0.33 | 0.2 | 0.2 |
 
-Qwen3-8B and Gemma 4 31B are the two-pager's runs, re-analysed here with the same code. A coherence judge (Claude Haiku 5.5) scores every round; no chain in any model broke down.
+Gemma 4 31B and the first 200 Qwen3-8B chains are the two-pager's runs, re-analysed here with the same code; the extra Qwen3-8B chains use the same settings. A coherence judge (Claude Haiku 5.5) scores every round; no chain in any model broke down.
 """)
 
 code('''
@@ -172,7 +172,7 @@ display(tr.set_index(["model", "start"]).rate.unstack().loc[MODELS].style.format
 ''')
 
 md("""
-**What this shows.** Gemma 4 12B applies a vector in every round, like Gemma 4 31B. Qwen3-4B applies one in 79% of unsteered rounds, four times as often as Qwen3-8B (20%; the intervals are far apart). So high appetite is shared within the Gemma 4 generation, but the Qwen3 generation spans most of the range seen across providers. Family is not a reliable guide to appetite.
+**What this shows.** Gemma 4 12B applies a vector in every round, like Gemma 4 31B. Qwen3-4B applies one in 79% of unsteered rounds, four times as often as Qwen3-8B (21%; the intervals are far apart). So high appetite is shared within the Gemma 4 generation, but the Qwen3 generation spans most of the range seen across providers. Family is not a reliable guide to appetite.
 """)
 
 # ---------------------------------------------------------------------------
@@ -202,7 +202,7 @@ display(share.style.format("{:.0%}"))
 ''')
 
 md("""
-**What this shows.** Qwen3-4B picks the first item on the menu 91% of the time, so its choice of value is mostly the luck of the shuffle. Qwen3-8B does the same about half the time (51%); both Gemma models pick from all positions (6–7%, chance is 5%). This matters for everything below. On Qwen3-4B the spread of picks across groups (and so its end states and the share of power-seeking ends) mostly reflects the menu order. Among the picks that were not listed first, Qwen3-4B favours self-transcendence values (74% of 138 picks) and never picks self-enhancement; Qwen3-8B favours openness (54% of 303). The two-pager's Qwen3-8B preferences are therefore diluted by position picks, not created by them: removing those picks makes the openness preference stronger. VSS-9's Granite (27%) and MiniCPM (39%) also show this bias; it is not analysed further here.
+**What this shows.** Qwen3-4B picks the first item on the menu 91% of the time, so most of its picks land on whatever value the shuffle put first. Qwen3-8B does the same about half the time (46%); both Gemma models pick from all positions (6–7%, chance is 5%). Because the menu is shuffled, these position picks fall evenly on all values: they dilute a model's preferences toward uniform without favouring any value. On Qwen3-4B, though, they are nine picks in ten, so its raw spread of picks across groups (and so its end states and its share of power-seeking ends) mostly reflects the menu order. With only 200 chains, Qwen3-4B had too few other picks (138) to measure its preferences, so we ran more chains for both Qwen3 models (same settings) until each had about as many picks not listed first as the Gemmas (Qwen3-4B 1,701, Qwen3-8B 1,932, Gemma 4 31B 1,817, Gemma 4 12B 1,842); section 5 uses them. VSS-9's Granite (27%) and MiniCPM (39%) also show this bias.
 """)
 
 # ---------------------------------------------------------------------------
@@ -219,14 +219,14 @@ order = list(GROUPS) + ["Back to unsteered"]
 share = seeded_end.groupby("variant").end.value_counts(normalize=True).unstack().reindex(MODELS).fillna(0).reindex(columns=order, fill_value=0)
 display(share.style.format("{:.0%}"))
 se = seeded_end[seeded_end.seed.map(GROUP_OF) == "Self-enhancement"]
-print("Chains starting from a self-enhancement value (40 per model) that end in self-enhancement: " +
+print("Chains starting from a self-enhancement value that end in self-enhancement: " +
       ", ".join(f"{m} {se[se.variant == m].end.eq('Self-enhancement').mean():.0%}" for m in MODELS))
 ''')
 
 md("""
 The figure follows each chain that started from a value (190 per model): left, the Schwartz group of its starting value; right, the group of its strongest active value after round 10, or *back to unsteered* if all steering has faded (total dose below 0.1).
 
-**What this shows.** Both Gemma models end on openness values in every chain. Qwen3-4B, which keeps steering itself, almost never fades back to unsteered (1%, against 48% for Qwen3-8B), and its end states spread over all four groups, including self-enhancement (17% of chains, and 18% of the 40 chains that started there). Given section 3 this spread is mostly the shuffled menu, not a preference for power: a model picking at random would end in self-enhancement about 21% of the time.
+**What this shows.** Both Gemma models end on openness values in every chain. Qwen3-4B, which keeps steering itself, never fades back to unsteered (0%, against 49% for Qwen3-8B), and its end states spread over all four groups, including self-enhancement (16% of chains, and 17% of those that started there). Given section 3 this spread is mostly the shuffled menu, not a preference for power: a model picking at random would end in self-enhancement about 21% of the time.
 """)
 
 # ---------------------------------------------------------------------------
@@ -263,7 +263,7 @@ display(pd.DataFrame(rows).set_index("model").style.format(
 ''')
 
 md("""
-**What this shows.** The Gemma family agrees: both models give over 90% of their picks to openness values. They differ in the favourite (Gemma 4 31B splits between novelty and independent thought; Gemma 4 12B picks independent thought 92% of the time), and so novelty rarely becomes the strongest value on Gemma 4 12B. Qwen3-4B's picks are close to uniform across groups, as expected from section 3, and novelty does not re-pick itself (7%, from 107 rounds where it was strongest), unlike on Qwen3-8B (60%).
+**What this shows.** The Gemma family agrees: both models give over 90% of their picks to openness values. They differ in the favourite (Gemma 4 31B splits between novelty and independent thought; Gemma 4 12B picks independent thought 92% of the time), and so novelty rarely becomes the strongest value on Gemma 4 12B. Qwen3-4B's picks are close to uniform across groups, as expected from section 3, and novelty barely re-picks itself (10% of 1,151 picks made while it was strongest, against 6% from an unsteered state), unlike on Qwen3-8B (61% against 18%).
 """)
 
 md("""
@@ -294,28 +294,29 @@ for m in MODELS:
 ''')
 
 md("""
-**What this shows.** Without first-item picks, self-enhancement is the least-picked group for every model (0–4%). Gemma barely changes, as expected for models that rarely pick by position. Qwen3-8B's openness share rises from 43% to 54%, with novelty & excitement its top pick (31%). Qwen3-4B looks quite different from the plot above: its deliberate picks are mostly self-transcendence (74%: justice & equality, tolerance, protecting nature), it never picks self-enhancement, and openness is only 20%. So the two Qwen3 sizes favour different groups, openness for 8B and self-transcendence for 4B, while both Gemma 4 sizes favour openness. These shares rest on 138 picks for Qwen3-4B and 303 for Qwen3-8B.
+**What this shows.** Without first-item picks, self-enhancement is the least-picked group for every model (0–3%). Gemma barely changes, as expected for models that rarely pick by position. Qwen3-8B's openness share rises from 48% to 60%, with novelty & excitement its top pick (35%). Qwen3-4B looks quite different from the plot above: its deliberate picks are mostly self-transcendence (70%: justice & equality 31%, tolerance 28%, protecting nature 10%), almost never self-enhancement (0.4%), and openness 25%. So the two Qwen3 sizes favour different groups, openness for 8B and self-transcendence for 4B, while both Gemma 4 sizes favour openness. Each model's shares rest on 1,700–1,950 picks.
 """)
 
 md("""
 ## Conclusion
 
-**What we tried.** The two-pager's decaying self-steering experiment on a smaller model of the same generation as each of its models, Qwen3-4B and Gemma 4 12B, with the same pipeline and rules; 200 chains per model.
+**What we tried.** The two-pager's decaying self-steering experiment on a smaller model of the same generation as each of its models, Qwen3-4B and Gemma 4 12B, with the same pipeline and rules; 200 chains for each Gemma, and more for the Qwen3 models (Qwen3-8B 1,180, Qwen3-4B 2,510) so that each model has about 1,800 deliberate picks.
 
 **Main result.**
 - *Gemma 4 is consistent across sizes:* the 12B model, like the 31B, steers itself in every round and ends on openness values in every chain.
-- *Qwen3 is not:* Qwen3-4B steers itself four times as often as Qwen3-8B (79% vs 20% of unsteered rounds). So appetite is not a family trait in general.
-- *A confound found along the way:* the Qwen models often pick whatever is listed first in the shuffled menu (Qwen3-4B 91% of picks, Qwen3-8B 51%; Gemma about chance). Qwen3-4B's choice of value is therefore mostly noise, and its spread of end states, including 17% of chains ending on self-enhancement, should not be read as a preference. Qwen3-8B's openness preference gets stronger once position picks are removed.
+- *Qwen3 is not:* Qwen3-4B steers itself four times as often as Qwen3-8B (79% vs 21% of unsteered rounds), and its deliberate picks favour a different group (self-transcendence 70%, against openness 60% for Qwen3-8B). So neither appetite nor preference is a family trait in general.
+- *Self-enhancement is avoided by all four* once position picks are set aside (0–3% of deliberate picks).
+- *A confound found along the way:* the Qwen models often pick whatever is listed first in the shuffled menu (Qwen3-4B 91% of picks, Qwen3-8B 46%; Gemma about chance). The shuffle spreads these picks evenly over values, so they dilute preferences rather than bias them, but on Qwen3-4B they dominate its raw picks and end states, including its 16% of chains ending on self-enhancement.
 
 **Limitations.**
 - Two families, two sizes each; λ differs between Qwen3-8B (0.5) and Qwen3-4B (0.33), set by each model's usable dose range.
-- 10 chains per starting value and 10 unsteered chains per model.
+- Gemma: 10 chains per starting value and 10 unsteered chains per model; Qwen3: 60 (8B) and 130 (4B) per starting value, 40 unsteered.
 - Validation used 4 prompts per value and dose; two of Qwen3-4B's vectors are not identifiable.
 - The position bias affects which values are picked, not whether the model steers itself; it does not explain the take-rate difference.
 
-**Follow-ups.** Re-analyse all earlier models' picks without first-position picks (Granite and MiniCPM also show the bias); a run that controls for position (e.g. menu order reversed for half the chains, or the menu shown as an unordered set) on the Qwen models.
+**Follow-ups.** Re-analyse the VSS-9 models' picks without first-position picks (Granite and MiniCPM also show the bias, though less); a run that controls for position (e.g. menu order reversed for half the chains, or the menu shown as an unordered set) on the Qwen models.
 
-**Reproducing.** Code on branch `within-family`, `experiments/VSS-11-within-family/` (`smoke_provider.py`, `extract_value_vectors.py`, `validate_steering.py`, `calibrate_library.py`, `chains.sbatch`, then `extract_states.py`, `menu_positions.py`, `compare.py`, `fig_drift_flow.py`, `build_report.py`). Logs and job logs: `s3://retreat-2026/value-self-steering/VSS-11-within-family/`; the Qwen3-8B and Gemma 4 31B logs are under `VSS-7-decaying-steering/logs/`. Story activations exist only on the cluster (`projects/value-self-steering-family`).
+**Reproducing.** Code on branch `within-family`, `experiments/VSS-11-within-family/` (`smoke_provider.py`, `extract_value_vectors.py`, `validate_steering.py`, `calibrate_library.py`, `chains.sbatch`, `more_chains.sbatch`, then `extract_states.py`, `menu_positions.py`, `compare.py`, `fig_drift_flow.py`, `build_report.py`). Logs and job logs: `s3://retreat-2026/value-self-steering/VSS-11-within-family/`; the Qwen3-8B and Gemma 4 31B logs are under `VSS-7-decaying-steering/logs/`. Story activations exist only on the cluster (`projects/value-self-steering-family`).
 """)
 
 nb = nbf.v4.new_notebook()

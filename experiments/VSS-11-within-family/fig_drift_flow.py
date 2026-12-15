@@ -1,4 +1,4 @@
-"""VSS-9 copy of VSS-10's fig_drift_flow.py: one panel per model.
+"""VSS-11 copy of VSS-9's fig_drift_flow.py: one panel per model, parent next to the smaller model.
 
 VSS-8: where values drift. Left: the 19 starting values (10 chains each), stacked by Schwartz group.
 Right: each chain's strongest active vector after round 10 (or nothing active). Ribbons run from each starting
@@ -45,8 +45,8 @@ LABEL = {
 # end values below MIN_LABEL are merged per group into "other:<group>"
 ORDER = [x for g, vs, _ in GROUPS for x in vs + [f"other:{g}"]] + ["none"]
 INK = "#191919"
-PANELS = [("Qwen3-8B", "Qwen3-8B"), ("Gemma 4 31B", "Gemma 4 31B"), ("Granite 4.2 8B", "Granite 4.2 8B"),
-          ("MiniCPM5-2B", "MiniCPM5-2B")]
+PANELS = [("Qwen3-8B", "Qwen3-8B"), ("Qwen3-4B", "Qwen3-4B"), ("Gemma 4 31B", "Gemma 4 31B"),
+          ("Gemma 4 12B", "Gemma 4 12B")]
 GAP_IN, GAP_OUT = 0.0012, 0.03   # gaps between values within a group, and between groups
 STRIP = 0.018                    # width of the value strips at each end
 MIN_SEP = 0.036  # scaled by SEP below

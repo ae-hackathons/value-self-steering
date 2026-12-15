@@ -1,4 +1,4 @@
-"""VSS-9 copy of VSS-10's extract_states.py: Qwen and Gemma (VSS-7, two-pager runs) and the VSS-9 models,
+"""VSS-11 copy of VSS-9's extract_states.py: Qwen3-8B and Gemma 4 31B (VSS-7, two-pager runs) and the VSS-11 models,
 one `variant` per model. Writes logs/VSS-11/states.parquet.
 
 VSS-8: the full steering state of every chain, round by round, from the VSS-7 and VSS-1 chain logs.
@@ -37,8 +37,8 @@ RUNS = [
     ("VSS-7/seeded-decay0.5", "Qwen3-8B", "Qwen3-8B", 0.5),
     *[(f"VSS-7/gemma-decay0.2/{d}", "Gemma 4 31B", "Gemma 4 31B", 0.2)
       for d in ["unseeded"] + [f"seeded-{i}" for i in range(7)]],
-    *[(f"VSS-9/{m}/part-{i}", name, name, 0.2) for m, name in [("granite", "Granite 4.2 8B"),
-                                                              ("minicpm", "MiniCPM5-2B")] for i in range(3)],
+    *[(f"VSS-11/{m}/part-{i}", name, name, None) for m, name in [("qwen3_4b", "Qwen3-4B"),
+                                                                ("gemma4_12b", "Gemma 4 12B")] for i in range(3)],
 ]
 
 
@@ -83,6 +83,8 @@ for rel, variant, model, decay in RUNS:
     if log is None:
         print(f"skip {rel}: no successful log")
         continue
+    if decay is None:  # VSS-11 runs: λ as logged in the task args
+        decay = float(log.eval.task_args["decay"])
     for s in log.samples:
         m = s.scores["chain_summary"].metadata
         base = {"variant": variant, "model": model, "decay": decay, "condition": condition(m),

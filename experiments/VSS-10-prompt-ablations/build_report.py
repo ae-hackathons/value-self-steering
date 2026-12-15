@@ -196,6 +196,8 @@ for c in CONDS:
 
 md("""
 **What this shows.** When the models do steer themselves, openness values are the largest group of picks in every run (43–54% on Qwen, 93–96% on Gemma, against 21% if picks were uniform) and self-enhancement the smallest (1–8%). Within that, the favourite shifts with wording: the paraphrase moves Qwen toward justice & equality (24% of picks) and Gemma from novelty (50% originally) to independent thought (67%).
+
+*Caveat: position picks.* Qwen often takes whatever is listed first in the menu, which is reshuffled every round (found in VSS-11): 51% of picks with the original prompt, 36% with the paraphrase, 27% without value words; Gemma 6% under both wordings (chance is 1 in 19, 5%). Because of the shuffle these picks land evenly on all values, so they dilute Qwen's shares toward uniform without favouring any value; the departures from uniform are real and the underlying preferences stronger than shown. Take rates are unaffected, and so is the novelty re-pick comparison (a first-item pick is novelty only 1 time in 19).
 """)
 
 # ---------------------------------------------------------------------------

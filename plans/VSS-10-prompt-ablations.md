@@ -147,3 +147,8 @@ it; the baseline does not tell the model this either, and S does not.
   "about 1.25 ... about 1.5", as its menu header). Same settings as the VSS-7 Gemma run (λ 0.2, neutral_gemma, Gemma
   library copied from VSS-7), judge Haiku 5.5 via OpenRouter. Smoke 59217 passed (renamed tools called, coherence 4-5);
   full array 59218 (8 tasks), logs `logs/VSS-10/gemma-paraphrase/`. Branch 16820fd.
+- 2026-12-15: Gemma paraphrase done (59218, 8 tasks, no chain incoherent). Against the VSS-7 Gemma run: unseeded take
+  rate 100% / 100%, openness end states 100% / 99%, openness picks 96% / 93%; favourite moves from novelty (50%) to
+  independent thought (67%); novelty re-pick when strongest 74% -> 42%. Gemma's appetite and openness preference are
+  robust to the rewording; Qwen's appetite is not. `report.ipynb` written (built by `build_report.py`), branch d684842;
+  awaiting Francisco's review. Logs and states.parquet in S3.

@@ -1,6 +1,6 @@
 # VSS-4: Experiment: Do the iterated self-steering findings survive different prompt wording?
 
-**Status:** Backlog · **Owner:** unassigned · **Branch:** none yet · **PR:** none yet
+**Status:** Canceled · **Owner:** unassigned · **Branch:** none yet · **PR:** none yet
 **Folder:** `experiments/VSS-4-prompt-variants/` · **Created:** 2026-12-07 · **Updated:** 2026-12-07
 
 Split out of VSS-1 (robustness), which covers fresh chains and the humility test.
@@ -45,6 +45,7 @@ Each relative finding marked as holding or not across the five variants, with ev
 
 ## Log
 - 2026-12-07: created (split from VSS-1). Draft wording below, awaiting review.
+- 2026-12-15: canceled, superseded by VSS-10 (prompt ablations on the decaying setup), which reuses P1.
 
 ## Appendix: draft prompt text
 

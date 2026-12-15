@@ -20,3 +20,5 @@ analysis/
 .env
 .venv-local
 experiments/*/activations_*.pt
+
+.DS_Store

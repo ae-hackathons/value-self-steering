@@ -37,7 +37,7 @@ md("""
 md("""
 ## Setup
 
-The procedure is the one used for Gemma in the two-pager, applied to each new model.
+Every model goes through the same procedure (the one used for Qwen and Gemma in the two-pager). Only three settings differ by model, and each is computed by the same rule from that model's calibration: the per-vector dose scales, the dose advice stated in the menu, and the decay λ.
 
 - **Vectors.** The same 2,850 stories (150 per value, written by Claude Sonnet 5.5) and the same extraction, at layers at 44–67% of depth (Granite 18–27 of 40, MiniCPM 19–28 of 42).
 - **Calibration.** Each vector gets a scale so that the dose the model sees as 1.0 is "clearly noticeable but coherent": among doses where a Claude Sonnet 5.5 judge rates replies at least 3.5/5 for coherence, the one at which a blind judge best identifies the value. Same rule as Qwen and Gemma.

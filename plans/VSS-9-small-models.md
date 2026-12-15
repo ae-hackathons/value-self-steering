@@ -59,3 +59,6 @@ The two-pager's results reported for both models in `report.ipynb`.
   43% / 96% / 52% / 68%; independent thought is the top pick on both small models (37%, 34%). Novelty re-pick when
   strongest 60% / 74% / 15% (n 60) / 42% (n 12). MiniCPM takes in 22% of round-1 rounds, then ~3%.
   Logs in `s3://retreat-2026/value-self-steering/VSS-9-small-models/logs/chains/`.
+- 2026-12-15: `report.ipynb` written (built by `build_report.py`), branch `small-models` 37b8bf0; awaiting Francisco's
+  review. Correction to the log line above: novelty re-picks are higher than from unsteered on all four models (Granite
+  15% vs 4%), so the relative effect holds; only its level differs.

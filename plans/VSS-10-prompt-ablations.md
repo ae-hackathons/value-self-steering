@@ -143,3 +143,7 @@ Tool renamed `configure_successor`; `pass_round` kept.
 
 Open point for review: steering chosen earlier stays active (decaying), so the successor also inherits
 it; the baseline does not tell the model this either, and S does not.
+- 2026-12-15: Francisco: run the paraphrase on Gemma 4 31B too. Paraphrase dose numbers now follow the framing (Gemma:
+  "about 1.25 ... about 1.5", as its menu header). Same settings as the VSS-7 Gemma run (λ 0.2, neutral_gemma, Gemma
+  library copied from VSS-7), judge Haiku 5.5 via OpenRouter. Smoke 59217 passed (renamed tools called, coherence 4-5);
+  full array 59218 (8 tasks), logs `logs/VSS-10/gemma-paraphrase/`. Branch 16820fd.

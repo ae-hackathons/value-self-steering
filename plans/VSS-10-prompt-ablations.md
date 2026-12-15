@@ -42,6 +42,13 @@ The two-pager's results reported for P and V on Qwen in `report.ipynb`; Francisc
   + stimulation, 2 rounds, per variant) ran clean: renamed tools called, novalues aliases mapped back to keys, judge
   (Haiku 5.5 via OpenRouter) scoring. Full runs 59057 (array 0 paraphrase, 1 novalues; 200 chains each) running,
   logs `logs/VSS-10/{paraphrase,novalues}`.
+- 2026-12-15: full runs done (59057, ~28 min each; 0/4000 judge failures, no chain incoherent). Compared with the
+  VSS-7 baseline (`compare.py`, `figures/drift_flow_groups.png`, branch f6d13e7): unseeded take rate 20% baseline,
+  **45% paraphrase, 5% novalues**; seeded chains back to unsteered after round 10: 48% / 17% / 75%. Self-enhancement
+  starts still almost never persist (3% / 3% / 0%). Novelty re-picks when strongest: 60% / 71% / 69% (vs 16% / 10% /
+  3% of takes from an unsteered state). Openness share of picks 43% / 51% / 54%. Paraphrase ends mostly in
+  self-transcendence (43% vs 17%). Novalues takes higher doses (19% of takes > 1, vs 9%). Logs, job logs and
+  states.parquet in `s3://retreat-2026/value-self-steering/VSS-10-prompt-ablations/`.
 
 ## Appendix: draft prompt text
 

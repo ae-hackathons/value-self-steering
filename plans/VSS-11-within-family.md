@@ -51,3 +51,7 @@ Take rate, end states and picks for both models next to their parent models, in 
   Gemma's (~1,800), spending the old OpenRouter key first. `chain_offset` in task.py, `more_chains.sbatch` (branch 906f528):
   Qwen3-4B +2,280 seeded +30 unseeded (array 59911, 12 tasks), Qwen3-8B +950 seeded +30 unseeded (59912, 5 tasks, VSS-7
   settings), behind smoke 59910. Logs `logs/VSS-11/more/<model>/part-<t>`.
+- 2026-12-15: extension done (59911, 59912; no chain incoherent), old key $2.28 left. Deliberate (not-first) picks now
+  Qwen3-8B 1,932 / Qwen3-4B 1,701 / Gemma 31B 1,817 / Gemma 12B 1,842. Openness 60% / 25% / 96% / 93%; self-transcendence
+  23% / 70% / 2% / 5%; self-enhancement 3% / 0.4% / 1% / 0%. Unseeded take rate Qwen3-8B 21% (40 chains), Qwen3-4B 79%.
+  First-item rate Qwen3-8B 46%, Qwen3-4B 91%. Report updated (branch within-family); logs in S3 under `logs/more/`.

@@ -22,7 +22,7 @@ def code(s: str) -> None:
 
 
 md("""
-> **AI-generated, to be reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the experiment logs.
+> **AI-generated, reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the experiment logs.
 
 # Experiment: Do the decaying self-steering results depend on how the prompt is worded and framed?
 

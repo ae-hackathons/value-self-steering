@@ -23,7 +23,7 @@ def code(s: str) -> None:
 
 
 md("""
-> **AI-generated, to be reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the experiment logs.
+> **AI-generated, reviewed by Francisco Ferreira da Silva.** Written by Claude (Claude Code) from the experiment logs.
 
 # Experiment: Does the appetite for self-steering hold within a model family?
 

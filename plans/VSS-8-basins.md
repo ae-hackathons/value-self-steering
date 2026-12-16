@@ -83,3 +83,4 @@ valid outcome.
   `fig_drift_flow.py`; flow from starting value to end state after round 10, per Schwartz group, gradient ribbons,
   "Back to unsteered" for faded chains, Avenir Next). Per-value variant `drift_flow.png`. Earlier attempts
   (`basin_flow.png`, `drift_bars.png`) kept for reference. Reviewed twice by a fresh agent reading the image cold.
+- 2026-12-16: branch merged into main as it stands (Francisco); status unchanged.

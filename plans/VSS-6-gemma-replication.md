@@ -153,3 +153,4 @@ itself the result. A different per-value ranking is a valid outcome.
   resume: decide how to run the humility test, then resubmit `chains.sbatch --array=0-18` (branch d77a568).
 - 2026-12-08: status note `experiments/VSS-6-gemma-replication/STATUS.md` (branch 89aed23). All logs, job logs and story
   activations (3.1 GB, 81 files) uploaded to `s3://retreat-2026/value-self-steering/VSS-6-gemma-replication/`.
+- 2026-12-16: branch merged into main as it stands (Francisco); status unchanged.

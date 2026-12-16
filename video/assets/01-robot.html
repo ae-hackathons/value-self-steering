@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>The robot</title>
+<style>html,body{margin:0;overflow:hidden}#wrap{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}svg{display:block}</style>
+</head><body>
+<div id="wrap"><svg id="stage" width="1920" height="1080" viewBox="0 0 1920 1080"></svg></div>
+<script src="/_engine/kit.js"></script>
+<script src="assets.js"></script>
+<script>
+const BEATS = [
+    { id: "sheet", duration: 4, label: "the model in the loop" },
+];
+const CUES = {
+    sheet: {},
+};
+const { robot } = KIT.assets;
+KIT.mount({
+    heading: "THE ROBOT",
+    beats: BEATS,
+    cues: CUES,
+    draw: {
+        sheet(time) {
+            let svg = "";
+            const faces = [["neutral", "neutral"], ["curious", "curious"], ["delighted", "delighted + sparkle"]];
+            faces.forEach(([face, name], i) => {
+                svg += robot({ x: 420 + i * 540, y: 400, size: 240, face, sparkle: face === "delighted" ? 1 : 0, time });
+                svg += KIT.text({ x: 420 + i * 540, y: 700, text: name, size: 32, anchor: "middle", color: KIT.colors.dim });
+            });
+            svg += robot({ x: 690, y: 860, size: 120, face: "neutral", band: KIT.assetColors.conservation, label: "with value band", time });
+            svg += robot({ x: 1230, y: 860, size: 120, face: "curious", label: "Gemma 4 31B", time });
+            return { svg };
+        },
+    },
+});
+</script>
+</body></html>

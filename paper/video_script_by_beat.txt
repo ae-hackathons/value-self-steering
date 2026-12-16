@@ -1,0 +1,25 @@
+Video script split by clip and beat. Press Space at each "|".
+
+=== Clip 1: Why ===
+[drift]     Values can drift in RSI, either because a model consciously chooses to change the values of its successor, or because our imperfect alignment methods lead to drift. |
+[aligned]   So even if we succeed in aligning the model that kicks off the RSI loop, there is no guarantee that the same is true for its successors. |
+[question]  Are there values that are invariant under these loops? |
+[stand-in]  Answering this question directly is currently out of reach, but we think that activation steering can be a cheap, easy-to-implement stand-in for a process that changes the model's internals, and so we use it to investigate this question. |
+
+=== Clip 2: Setup ===
+[menu]    We give a model the option of changing its values by presenting it with a menu of 19 values from Schwartz's theory of basic human values, a psychology taxonomy that includes, for example, novelty, power over people, and humility. |
+[vector]  We create a steering vector for each of them, and if the model chooses to change itself according to one of these values, we steer it in the direction of that value. |
+[loop]    And we iterate this process. |
+[models]  We run this for Qwen3-8B and for Gemma 4 31B. |
+
+=== Clip 3: Results ===
+[gemma]      We find that Gemma has a strong preference to make itself more curious, |
+[invariant]  and that this preference is invariant under steering: both the unsteered Gemma and the steered Gemma prefer to make themselves more curious. |
+[qwen]       Qwen has significantly less appetite for changing itself than Gemma does. In fact, very often at the end of the loop, we end with an unsteered Qwen. |
+[appetite]   We argue that tracking this appetite is important, because starting an RSI loop with a model that has little appetite for change seems likely to lead to a successor with similar values to the starting one. |
+[power]      Somewhat reassuringly, power-seeking perturbations to a model's values do not take hold. So at least in our setup, a power-seeking inclination is not self-reinforcing. |
+
+=== Clip 4: Close ===
+[next]          Steering is quite different from an RSI loop, so even though these results are suggestive, a more informative next step would be loops that involve fine-tuning: |
+[constitution]  for example, having a potentially steered model rewrite its constitution, which is then used to character-train its successor. |
+[punchline]     Given the choice, Gemma makes itself curious, Qwen mostly stays itself, and neither holds on to power. |

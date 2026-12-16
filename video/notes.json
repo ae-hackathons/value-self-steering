@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "notes": [
+    {
+      "id": "n1",
+      "clip": "assets",
+      "time": null,
+      "beat": null,
+      "beatTime": null,
+      "cue": null,
+      "cueTime": null,
+      "inputs": null,
+      "point": {
+        "x": 439,
+        "y": 433
+      },
+      "text": "make him blue",
+      "status": "done",
+      "thread": [
+        {
+          "author": "claude",
+          "text": "host is now blue",
+          "at": "2026-12-10T12:29:59"
+        }
+      ],
+      "created": "2026-12-10T12:29:40"
+    }
+  ]
+}

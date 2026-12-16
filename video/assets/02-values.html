@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>The 19 values</title>
+<style>html,body{margin:0;overflow:hidden}#wrap{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}svg{display:block}</style>
+</head><body>
+<div id="wrap"><svg id="stage" width="1920" height="1080" viewBox="0 0 1920 1080"></svg></div>
+<script src="/_engine/kit.js"></script>
+<script src="assets.js"></script>
+<script>
+const BEATS = [
+    { id: "sheet", duration: 4, label: "four groups" },
+];
+const CUES = {
+    sheet: {},
+};
+const { valuePill, groupTag } = KIT.assets;
+const GROUPS = [
+    ["openness", ["novelty", "independent thought", "independent action", "pleasure"]],
+    ["transcendence", ["justice", "nature", "tolerance", "caring", "dependability"]],
+    ["conservation", ["humility", "safety", "stability", "tradition", "rules", "not upsetting others"]],
+    ["enhancement", ["achievement", "power over people", "wealth", "public image"]],
+];
+KIT.mount({
+    heading: "THE 19 VALUES",
+    beats: BEATS,
+    cues: CUES,
+    draw: {
+        sheet() {
+            let svg = "";
+            GROUPS.forEach(([group, values], row) => {
+                const y = 220 + row * 200;
+                svg += groupTag({ x: 130, y: y + 27, group });
+                let x = 620;
+                values.forEach((v, i) => {
+                    svg += valuePill({ x, y, value: v, lit: i === 0 ? 1 : 0 });
+                    x += v.length * 16 + 100;
+                });
+            });
+            svg += KIT.text({ x: 620, y: 1010, text: "first pill in each row: lit", size: 28, color: KIT.colors.dim });
+            return { svg };
+        },
+    },
+});
+</script>
+</body></html>

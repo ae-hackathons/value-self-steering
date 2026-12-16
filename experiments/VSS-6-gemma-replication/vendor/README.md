@@ -1,0 +1,1 @@
+Vendored from https://github.com/legobridge/whistlebench at commit 9c27637c3cf6dfb2c0d5801c7f3d91358cb587bc (MIT, see LICENSE-whistlebench). Unmodified copy of highagency/whistlebench: the task, tools, scorers, prompts and scenario data (analysis, plotting and experiment scripts left out).

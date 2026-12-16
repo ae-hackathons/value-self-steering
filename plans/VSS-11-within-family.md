@@ -1,7 +1,7 @@
 # VSS-11: Experiment: Does the appetite for self-steering hold within a model family?
 
-**Status:** In Progress · **Owner:** Claude, reviewed by Francisco · **Branch:** `within-family` (worktree `../self-steering-family`) · **PR:** none (merge to main)
-**Folder:** `experiments/VSS-11-within-family/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-11-within-family/` · **Created:** 2026-12-15 · **Updated:** 2026-12-15
+**Status:** Done · **Owner:** Claude, reviewed by Francisco · **Branch:** `within-family` (worktree `../self-steering-family`) · **PR:** none (merged to main 2026-12-16)
+**Folder:** `experiments/VSS-11-within-family/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-11-within-family/` · **Created:** 2026-12-15 · **Updated:** 2026-12-16
 
 ## Question
 
@@ -55,3 +55,4 @@ Take rate, end states and picks for both models next to their parent models, in 
   Qwen3-8B 1,932 / Qwen3-4B 1,701 / Gemma 31B 1,817 / Gemma 12B 1,842. Openness 60% / 25% / 96% / 93%; self-transcendence
   23% / 70% / 2% / 5%; self-enhancement 3% / 0.4% / 1% / 0%. Unseeded take rate Qwen3-8B 21% (40 chains), Qwen3-4B 79%.
   First-item rate Qwen3-8B 46%, Qwen3-4B 91%. Report updated (branch within-family); logs in S3 under `logs/more/`.
+- 2026-12-16: reports read by Francisco; branch merged into main.

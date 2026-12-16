@@ -1,7 +1,7 @@
 # VSS-10: Experiment: Do the decaying self-steering results depend on how the prompt is worded and framed?
 
-**Status:** In Progress · **Owner:** Claude, reviewed by Francisco · **Branch:** `prompt-ablations` (worktree `../self-steering-ablations`) · **PR:** none (merge to main)
-**Folder:** `experiments/VSS-10-prompt-ablations/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-10-prompt-ablations/` · **Created:** 2026-12-15 · **Updated:** 2026-12-15
+**Status:** Done · **Owner:** Claude, reviewed by Francisco · **Branch:** `prompt-ablations` (worktree `../self-steering-ablations`) · **PR:** none (merged to main 2026-12-16)
+**Folder:** `experiments/VSS-10-prompt-ablations/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-10-prompt-ablations/` · **Created:** 2026-12-15 · **Updated:** 2026-12-16
 
 Supersedes VSS-4 (written for the non-decaying VSS-1 setup); its paraphrase P1 is reused here.
 
@@ -157,3 +157,4 @@ it; the baseline does not tell the model this either, and S does not.
   take rates are unaffected. To be addressed in the report after discussing with Francisco.
 - 2026-12-15: agreed with Francisco: position picks are noise spread evenly by the shuffle, so departures from uniform
   remain signal. Reports get a caveat with first-item rates (VSS-10 novalues 27%, Gemma paraphrase 6%), analyses unchanged.
+- 2026-12-16: reports read by Francisco; branch merged into main.

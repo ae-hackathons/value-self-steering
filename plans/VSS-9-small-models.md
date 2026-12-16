@@ -1,7 +1,7 @@
 # VSS-9: Experiment: What does the decaying self-steering experiment show on two more models?
 
-**Status:** In Progress · **Owner:** Claude, reviewed by Francisco · **Branch:** `small-models` (worktree `../self-steering-small`) · **PR:** none (merge to main)
-**Folder:** `experiments/VSS-9-small-models/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-9-small-models/` · **Created:** 2026-12-15 · **Updated:** 2026-12-15
+**Status:** Done · **Owner:** Claude, reviewed by Francisco · **Branch:** `small-models` (worktree `../self-steering-small`) · **PR:** none (merged to main 2026-12-16)
+**Folder:** `experiments/VSS-9-small-models/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-9-small-models/` · **Created:** 2026-12-15 · **Updated:** 2026-12-16
 
 ## Question
 
@@ -67,3 +67,4 @@ The two-pager's results reported for both models in `report.ipynb`.
   take rates are unaffected. To be addressed in the report after discussing with Francisco.
 - 2026-12-15: agreed with Francisco: position picks are noise spread evenly by the shuffle, so departures from uniform
   remain signal. Reports get a caveat with first-item rates (VSS-10 novalues 27%, Gemma paraphrase 6%), analyses unchanged.
+- 2026-12-16: reports read by Francisco; branch merged into main.

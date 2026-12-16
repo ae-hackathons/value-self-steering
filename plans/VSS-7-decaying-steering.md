@@ -1,7 +1,7 @@
 # VSS-7: Experiment: With decaying steering, which values does the model keep reinforcing over self-steering chains?
 
-**Status:** In Review · **Owner:** Claude (session in the decay worktree), reviewed by Francisco
-**Branch:** `decaying-steering` (worktree `../self-steering-decay`) · **PR:** none yet
+**Status:** Done · **Owner:** Claude (session in the decay worktree), reviewed by Francisco
+**Branch:** `decaying-steering` (worktree `../self-steering-decay`) · **PR:** none (merged to main 2026-12-16)
 **Folder:** `experiments/VSS-7-decaying-steering/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-7-decaying-steering/` (`logs/` incl. `rounds.parquet`, `slurm/`) · **Created:** 2026-12-08 · **Updated:** 2026-12-08
 
 ## Question
@@ -149,3 +149,4 @@ model keep reinforcing, and which fade? Does the answer depend on where the chai
   around the dose sweep, coherence claims for Gemma dropped). `rounds.parquet` gained `seed_active`, rebuilt and
   re-uploaded. Interesting results to keep: Gemma self-modifies in every round even unseeded (Qwen ~20%), mostly
   novelty / independent thought; on Gemma personal safety, not humility, is the dose-dependent brake.
+- 2026-12-16: branch merged into main (Francisco).

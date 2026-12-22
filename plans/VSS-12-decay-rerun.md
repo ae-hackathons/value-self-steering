@@ -81,3 +81,9 @@ a valid outcome.
   resubmitted unchanged (87446, 87447), because reordering the queue had put them on a hold. One Gemma 4 31B
   paraphrase job (87441_0) hit a storage error in its text log; its eval log is complete (30 chains, all rounds judged).
   Next: menu-position check, transcripts, report.
+- 2026-12-22: Report written, not yet reviewed (`experiments/VSS-12-decay-rerun/report.ipynb` on `decay-rerun`). Most
+  results hold. Gemma 4 31B's openness share of picks falls from 96% to 83% (reworded prompt: 93% to 72%), and Qwen3-4B
+  applies vectors less often (74% to 57%). New: Qwen3-8B's picks of dose 10 or more come only under strong novelty
+  (51 of 74 rounds above a total of 2.25; other values 0 of 32), and every breakdown follows such a pick. Found in the
+  main sets, then confirmed in the 980 extra chains. Logs go to `s3://retreat-2026/value-self-steering/VSS-12-decay-rerun/logs/`
+  (upload running). Left: Francisco's review; VSS-8, paper and post figures.

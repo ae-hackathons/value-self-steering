@@ -5,15 +5,19 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 export CLUSTER_DIR=projects/value-self-steering-decay-rerun
+source scripts/cluster/config.sh
 S=experiments/VSS-12-decay-rerun/chains.sbatch
 
 echo "checking the OpenRouter key" >&2
 ssh aes-cluster "cd $CLUSTER_DIR && set -a && . ./.env && set +a && printf 'header = \"Authorization: Bearer %s\"\n' \"\$OPENROUTER_API_KEY\" | curl -sf -m 20 -o /dev/null -K - https://openrouter.ai/api/v1/key" \
   || { echo "OpenRouter key missing or rejected: nothing submitted" >&2; exit 1; }
 
+# Sync and verify once (submit.sh would do it before each of the 16 submissions).
+scripts/cluster/sync.sh >&2
+
 sub() {  # name, exports, sbatch flags... -> job id
   local name=$1 exports=$2 out id; shift 2
-  out=$(scripts/cluster/submit.sh --job-name="vss12-$name" --export="ALL,$exports" "$@" -- $S)
+  out=$(ssh "$CLUSTER_HOST" "cd $CLUSTER_DIR && $(printf '%q ' sbatch --wckey="$CLUSTER_WCKEY" --job-name="vss12-$name" --export="ALL,$exports" "$@" $S)")
   id=$(sed -n 's/^Submitted batch job \([0-9]*\).*/\1/p' <<<"$out")
   [[ -n $id ]] || { echo "submission of $name failed: $out" >&2; exit 1; }
   echo "$name $id" >&2; echo "$id"

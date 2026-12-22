@@ -1,0 +1,62 @@
+# VSS-12: Experiment: Do the decaying self-steering results hold when repeated picks reach the top of the usable dose range?
+
+**Status:** Todo · **Owner:** Claude, reviewed by Francisco · **Branch:** `decay-rerun` (worktree `../self-steering-decay-rerun`) · **PR:** none yet
+**Folder:** `experiments/VSS-12-decay-rerun/` · **Created:** 2026-12-22 · **Updated:** 2026-12-22
+
+## Question
+
+In VSS-7, 9, 10 and 11 we chose the decay λ with the wrong formula. During a round, repeated picks at dose d level
+off at λ·d / (1 − λ), not d / (1 − λ). Steering in later rounds was therefore weaker than planned: the median total
+active dose in rounds 5–10 was 0.29 on Gemma 4 31B, against a target of 1.25. Do the results on appetite, picked
+values and end states hold when the steering reaches the target?
+
+## Core
+
+- **Only λ changes.** The decay rule, prompts, vectors, dose advice and chain counts stay as in the original runs. The
+  jobs call the original, finished code (VSS-11's `run_local.py`; VSS-10's for the prompt variants), so nothing else
+  can differ. The judge is Claude Haiku 5.5 through OpenRouter for every run.
+- **λ = T / (T + d)**, with T the top of the usable range and d the dose that the model usually picks:
+
+| Model | T | d | λ before | λ now | Repeated picks level off at |
+|---|---|---|---|---|---|
+| Gemma 4 31B | 1.25 | 1.2 | 0.2 | 0.5 | 1.2 |
+| Gemma 4 12B, Granite 4.2 8B | 1.25 | 1.0 | 0.2 | 0.56 | 1.27 |
+| Qwen3-4B | 1.5 | 1.0 | 0.33 | 0.6 | 1.5 |
+| Qwen3-8B | 2 | 1.0 | 0.5 | 0.67 | 2.03 |
+
+- **Priority 0, pilot:** each model at its new λ, plus Gemma 4 31B at 0.56. 16 chains x 10 rounds (4 unseeded, 4 each
+  from novelty, independent thought, power over people).
+- **Priority 1:** Gemma 4 31B, Gemma 4 12B, Granite: 10 unseeded + 19 starting values x 10 chains.
+- **Priority 2:** the same 200 chains for Qwen3-8B, Qwen3-4B, both Qwen3-8B prompt variants and the Gemma 4 31B
+  paraphrase; Qwen3-8B with humility and with personal safety added (180 chains each).
+
+About 9 GPU-hours and 1,960 chains, from the durations of the original runs.
+
+## Periphery (not submitted)
+
+MiniCPM (it passes in 97% of later rounds), the 3,290 extra Qwen3 chains of VSS-11, and Gemma 4 31B with an added
+humility, personal safety or tradition vector.
+
+## Plan
+
+1. Pilot jobs. Each ends with `check_pilot.py`, which fails the job unless, over rounds 4–10, at least 90% of rounds have
+   a valid decision, mean coherence is at least 3.0 and at least 95% of rounds have a judge score, and at most 10% of
+   chains end incoherent.
+2. Full runs wait for their own model's pilot (`afterok`) and are cancelled if it fails. Then choose a lower λ.
+3. Read pilot transcripts before trusting the full runs.
+4. Extract states, compare each run with its original at the lower steering, write `report.ipynb`, and regenerate the
+   VSS-8, paper and post figures if the results change.
+
+## Risks
+
+- λ also controls how long starting values last, so differences from the old runs are not due to pick strength alone.
+- Gemma 4 31B at λ = 0.4 (median active dose 0.84) already had no valid decision in 7% of rounds 4–10. It may break here.
+
+## Done when / when to stop
+
+We can say, per headline result, whether it holds at the target dose. "The model breaks before it reaches the target" is
+a valid outcome.
+
+## Log
+- 2026-12-22: created at Francisco's request. Blocked: the OpenRouter key in the cluster `.env` has expired (HTTP 401),
+  and the Anthropic key has no quota until 2027-01-01. Nothing submitted.

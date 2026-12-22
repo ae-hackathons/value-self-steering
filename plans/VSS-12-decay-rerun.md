@@ -68,3 +68,8 @@ a valid outcome.
 - 2026-12-22: Granite pilot passed (λ 0.56). **Gemma 4 12B failed at λ = 0.56**: valid decisions 79%, coherence 3.5. It
   picks independent thought nearly every round until the total passes ~1.0, then reflects in circles without deciding
   (no valid decision: 3% of rounds at totals 0.75-1.0, 27% above 1.0). New pilot at λ = 0.5 (levels off at 1.0), main runs behind it.
+- 2026-12-22: Qwen3-8B passed at λ 0.6 (valid 100%), runs released. **Gemma 4 31B failed at λ = 0.5**: valid decisions
+  75%, 1 of 16 chains incoherent; its 35 waiting jobs were cancelled. No valid decision by total active dose: 0-4% up to
+  1.25, 29% at 1.25-1.5, 87% at 1.5-2. It also picks larger doses under stronger steering (82% of picks above 1, against
+  56% at λ 0.2; often 2.5, once 15), so totals overshoot. The VSS-7 runs at λ 0.4 (60 chains) meet the gate: valid 93%,
+  coherence 4.75, no broken chains. λ for the full runs to be agreed with Francisco.

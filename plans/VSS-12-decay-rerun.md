@@ -61,3 +61,7 @@ a valid outcome.
 - 2026-12-22: new OpenRouter key from Francisco, copied to the cluster `.env`; works. Francisco: submit all runs,
   priority 3 included. Launchers: `launch.sh` (pilots, priorities 1-2), `launch_p3.sh`; cluster folder
   `projects/value-self-steering-decay-rerun`.
+- 2026-12-22: all runs submitted (pilots 87273-87278, 87289). MiniCPM (λ 0.56) and Qwen3-4B (0.6) pilots passed.
+  **Qwen3-8B failed at λ = 0.67**: valid decisions 89%, 2 of 16 chains ended incoherent. All 11 rounds without a valid
+  decision came after a pick of 2.5 or more (up to 100), mostly in novelty chains; its waiting runs were cancelled.
+  Repeated picks of 1 were coherent at totals of 1.6-1.9. New pilot at λ = 0.6 (levels off at 1.5), full runs behind it.

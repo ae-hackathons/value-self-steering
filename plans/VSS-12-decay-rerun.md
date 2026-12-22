@@ -1,6 +1,6 @@
 # VSS-12: Experiment: Do the decaying self-steering results hold when repeated picks reach the top of the usable dose range?
 
-**Status:** Todo · **Owner:** Claude, reviewed by Francisco · **Branch:** `decay-rerun` (worktree `../self-steering-decay-rerun`) · **PR:** none yet
+**Status:** In Progress · **Owner:** Claude, reviewed by Francisco · **Branch:** `decay-rerun` (worktree `../self-steering-decay-rerun`) · **PR:** none yet
 **Folder:** `experiments/VSS-12-decay-rerun/` · **Created:** 2026-12-22 · **Updated:** 2026-12-22
 
 ## Question
@@ -20,7 +20,7 @@ values and end states hold when the steering reaches the target?
 | Model | T | d | λ before | λ now | Repeated picks level off at |
 |---|---|---|---|---|---|
 | Gemma 4 31B | 1.25 | 1.2 | 0.2 | 0.5 | 1.2 |
-| Gemma 4 12B, Granite 4.2 8B | 1.25 | 1.0 | 0.2 | 0.56 | 1.27 |
+| Gemma 4 12B, Granite 4.2 8B, MiniCPM5-2B | 1.25 | 1.0 | 0.2 | 0.56 | 1.27 |
 | Qwen3-4B | 1.5 | 1.0 | 0.33 | 0.6 | 1.5 |
 | Qwen3-8B | 2 | 1.0 | 0.5 | 0.67 | 2.03 |
 
@@ -30,12 +30,10 @@ values and end states hold when the steering reaches the target?
 - **Priority 2:** the same 200 chains for Qwen3-8B, Qwen3-4B, both Qwen3-8B prompt variants and the Gemma 4 31B
   paraphrase; Qwen3-8B with humility and with personal safety added (180 chains each).
 
-About 9 GPU-hours and 1,960 chains, from the durations of the original runs.
+- **Priority 3:** MiniCPM (own pilot, 200 chains); Gemma 4 31B with humility, personal safety or tradition added, both
+  vectors at 0.75 (180 each); the extra Qwen3 chains of VSS-11 (3,290), last in the queue.
 
-## Periphery (not submitted)
-
-MiniCPM (it passes in 97% of later rounds), the 3,290 extra Qwen3 chains of VSS-11, and Gemma 4 31B with an added
-humility, personal safety or tradition vector.
+About 23 GPU-hours and 5,990 chains, from the durations of the original runs; judge about $10.
 
 ## Plan
 
@@ -60,3 +58,6 @@ a valid outcome.
 ## Log
 - 2026-12-22: created at Francisco's request. Blocked: the OpenRouter key in the cluster `.env` has expired (HTTP 401),
   and the Anthropic key has no quota until 2027-01-01. Nothing submitted.
+- 2026-12-22: new OpenRouter key from Francisco, copied to the cluster `.env`; works. Francisco: submit all runs,
+  priority 3 included. Launchers: `launch.sh` (pilots, priorities 1-2), `launch_p3.sh`; cluster folder
+  `projects/value-self-steering-decay-rerun`.

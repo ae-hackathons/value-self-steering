@@ -1,6 +1,6 @@
 # VSS-12: Experiment: Do the decaying self-steering results hold when repeated picks reach the top of the usable dose range?
 
-**Status:** In Progress · **Owner:** Claude, reviewed by Francisco · **Branch:** `decay-rerun` (worktree `../self-steering-decay-rerun`) · **PR:** none yet
+**Status:** In Review · **Owner:** Claude, reviewed by Francisco · **Branch:** `decay-rerun` (worktree `../self-steering-decay-rerun`) · **PR:** none yet
 **Folder:** `experiments/VSS-12-decay-rerun/` · **Created:** 2026-12-22 · **Updated:** 2026-12-22
 
 ## Question
@@ -87,3 +87,4 @@ a valid outcome.
   (51 of 74 rounds above a total of 2.25; other values 0 of 32), and every breakdown follows such a pick. Found in the
   main sets, then confirmed in the 980 extra chains. Logs go to `s3://retreat-2026/value-self-steering/VSS-12-decay-rerun/logs/`
   (upload running). Left: Francisco's review; VSS-8, paper and post figures.
+- 2026-12-22: Upload to S3 finished: eval logs, pilots and original state tables in `logs/`, job logs in `slurm/`. Status: In Review.

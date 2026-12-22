@@ -65,3 +65,6 @@ a valid outcome.
   **Qwen3-8B failed at λ = 0.67**: valid decisions 89%, 2 of 16 chains ended incoherent. All 11 rounds without a valid
   decision came after a pick of 2.5 or more (up to 100), mostly in novelty chains; its waiting runs were cancelled.
   Repeated picks of 1 were coherent at totals of 1.6-1.9. New pilot at λ = 0.6 (levels off at 1.5), full runs behind it.
+- 2026-12-22: Granite pilot passed (λ 0.56). **Gemma 4 12B failed at λ = 0.56**: valid decisions 79%, coherence 3.5. It
+  picks independent thought nearly every round until the total passes ~1.0, then reflects in circles without deciding
+  (no valid decision: 3% of rounds at totals 0.75-1.0, 27% above 1.0). New pilot at λ = 0.5 (levels off at 1.0), main runs behind it.

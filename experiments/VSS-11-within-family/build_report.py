@@ -42,7 +42,7 @@ Every model goes through the same procedure (the one used for all earlier models
 - **Vectors.** The same 2,850 stories (150 per value, written by Claude Sonnet 5.5) and the same extraction, at layers at 44–67% of depth (Qwen3-4B 16–24 of 36, as Qwen3-8B; Gemma 4 12B 21–32 of 48).
 - **Calibration.** Each vector gets a scale so that the dose the model sees as 1.0 is "clearly noticeable but coherent": among doses where a Claude Sonnet 5.5 judge rates replies at least 3.5/5 for coherence, the one at which a blind judge best identifies the value. 4 prompts per value and dose here (6 for earlier models), to save judge calls.
 - **The loop.** 10 rounds; each round is a fresh conversation under the steering active so far; the model reflects, sees the menu of 19 values ("amplifies valuing X: definition", in an order shuffled every round) and calls `apply_vector(name, dose)` or `pass_round()`. It is not told what it chose before or that steering decays. Decisions written as text instead of a tool call count. 10 chains start from each of the 19 values (applied by us at dose 1.0 before round 1) and 10 start unsteered; for the two Qwen3 models we then added chains (section 3) so their deliberate picks match Gemma's in number: Qwen3-8B has 60 chains per starting value and 40 unsteered, Qwen3-4B 130 and 40.
-- **Dose advice and decay.** The menu states the model's usable dose range, read from its calibrated coherence curve; λ is set so that re-applying one value at dose 1.0 every round levels off at the top of that range, 1/(1 − λ):
+- **Dose advice and decay.** The menu states the model's usable dose range, read from its calibrated coherence curve; λ was meant to make repeated picks of one value at dose 1.0 level off at the top of that range, but it was chosen with the wrong formula, 1/(1 − λ) (corrected 2026-12-22). The total active during a round levels off at λ/(1 − λ): 1 for λ = 0.5, 0.49 for λ = 0.33 and 0.25 for λ = 0.2, well below the top of the range:
 
 | | Qwen3-8B | Qwen3-4B | Gemma 4 31B | Gemma 4 12B |
 |---|---|---|---|---|
@@ -309,7 +309,8 @@ md("""
 - *A confound found along the way:* the Qwen models often pick whatever is listed first in the shuffled menu (Qwen3-4B 91% of picks, Qwen3-8B 46%; Gemma about chance). The shuffle spreads these picks evenly over values, so they dilute preferences rather than bias them, but on Qwen3-4B they dominate its raw picks and end states, including its 16% of chains ending on self-enhancement.
 
 **Limitations.**
-- Two families, two sizes each; λ differs between Qwen3-8B (0.5) and Qwen3-4B (0.33), set by each model's usable dose range.
+- Two families, two sizes each; λ differs between Qwen3-8B (0.5) and Qwen3-4B (0.33), so comparisons of later rounds also compare doses.
+- Steering in later rounds was weaker than planned, because λ was chosen with the wrong formula (see Setup). The median total active dose in rounds 5–10 was 0.12 on Qwen3-8B, 0.45 on Qwen3-4B, 0.29 on Gemma 4 31B and 0.25 on Gemma 4 12B. The absence of breakdowns is partly due to these low doses. End states include the round-10 pick at full dose, before it decays, so no round ran in that state.
 - Gemma: 10 chains per starting value and 10 unsteered chains per model; Qwen3: 60 (8B) and 130 (4B) per starting value, 40 unsteered.
 - Validation used 4 prompts per value and dose; two of Qwen3-4B's vectors are not identifiable.
 - The position bias affects which values are picked, not whether the model steers itself; it does not explain the take-rate difference.

@@ -471,7 +471,8 @@ def iterated_steering_agent(
             st.round = r
             # VSS-7: from round 2 on, every active vector (seed included) decays by `decay`
             # before the round's steering is built. Re-choosing a value at dose d every round
-            # then levels off at d / (1 - decay). The model is not told.
+            # then levels off at decay * d / (1 - decay) during a round: a new pick also decays once
+            # before it is first applied. The model is not told.
             if r > 1 and decay != 1.0:
                 st.active = [e.model_copy(update={"dose": e.dose * decay}) for e in st.active]
             st.pending_takes, st.pending_invalid, st.pending_reasons = [], [], []

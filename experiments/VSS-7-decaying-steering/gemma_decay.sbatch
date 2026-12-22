@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # VSS-7 on Gemma 4 31B: decaying steering (λ = 0.2, matched to Gemma's narrower usable range:
-# re-applying one value levels off at 1.25, where Gemma's coherence is ~3.1). VSS-6 settings:
+# chosen by mistake from 1/(1-λ) = 1.25; re-applying one value at dose 1 levels off at λ/(1-λ) = 0.25). VSS-6 settings:
 # calibrated Gemma library (copied here from VSS-6), framing neutral_gemma, text-written calls
 # applied. 10 rounds, 10 chains per cell.
 #   task 0      unseeded (10 chains)

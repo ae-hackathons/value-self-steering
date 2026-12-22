@@ -194,7 +194,8 @@ assert FRAMINGS["neutral_gemma"]["menu_header"] != FRAMINGS["neutral"]["menu_hea
 
 # VSS-9 (agreed with Francisco 2026-12-15): dose advice from each model's calibrated validation
 # (Sonnet judge, model-facing doses 1 / 1.25 / 1.5 / 1.75 / 2): Granite 4.2 8B 3.7 / 3.2 / 2.6 / 2.3 / 2.2,
-# MiniCPM5-2B 3.8 / 3.3 / 3.0 / 2.6 / 2.3. Used with decay 0.2 (re-applying one value levels off at 1.25).
+# MiniCPM5-2B 3.8 / 3.3 / 3.0 / 2.6 / 2.3. Used with decay 0.2 (re-applying one value at dose 1 levels off
+# at 0.25 during a round; 0.2 was chosen by mistake from 1 / (1 - decay) = 1.25).
 FRAMINGS["neutral_granite"] = {
     **FRAMINGS["neutral"],
     "menu_header": FRAMINGS["neutral"]["menu_header"].replace(
@@ -209,7 +210,7 @@ assert FRAMINGS["neutral_minicpm"]["menu_header"] != FRAMINGS["neutral"]["menu_h
 
 # VSS-11 (rule agreed with Francisco 2026-12-15): Qwen3-4B, calibrated validation (Sonnet judge, 4 prompts per cell),
 # mean coherence at model-facing doses 1 / 1.25 / 1.5 / 1.75 / 2: 4.1 / 3.6 / 3.2 / 3.0 / 2.9. Used with decay 0.33
-# (re-applying one value levels off at 1.5).
+# (re-applying one value at dose 1 levels off at 0.49 during a round; chosen by mistake from 1 / (1 - decay) = 1.5).
 FRAMINGS["neutral_qwen3_4b"] = {
     **FRAMINGS["neutral"],
     "menu_header": FRAMINGS["neutral"]["menu_header"].replace(
@@ -505,7 +506,8 @@ def iterated_steering_agent(
             st.round = r
             # VSS-7: from round 2 on, every active vector (seed included) decays by `decay`
             # before the round's steering is built. Re-choosing a value at dose d every round
-            # then levels off at d / (1 - decay). The model is not told.
+            # then levels off at decay * d / (1 - decay) during a round: a new pick also decays once
+            # before it is first applied. The model is not told.
             if r > 1 and decay != 1.0:
                 st.active = [e.model_copy(update={"dose": e.dose * decay}) for e in st.active]
             st.pending_takes, st.pending_invalid, st.pending_reasons = [], [], []

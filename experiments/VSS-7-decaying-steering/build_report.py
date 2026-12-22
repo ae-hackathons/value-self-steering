@@ -39,11 +39,11 @@ md("""
 
 Each chain runs for up to 10 rounds. Each round is a fresh conversation under the steering active at that point: everything applied so far, weakened by decay (below). The model reflects, sees the menu of 19 vectors, and calls `apply_vector(name, dose)` or `pass_round()`. It is not told what it applied before, or that steering fades. A chain ends early if a Claude Haiku judge rates two consecutive rounds as incoherent.
 
-**Decay.** From round 2 on, every active vector's dose is multiplied by λ before the round starts. If the model re-applies one value at dose 1 every round, its total levels off at 1 / (1 − λ).
+**Decay.** From round 2 on, every active vector's dose is multiplied by λ before the round starts. If the model re-applies one value at dose 1 every round, the total active during a round levels off at λ / (1 − λ), because a new pick also decays once before the next round uses it.
 
 | | Qwen3-8B | Gemma 4 31B |
 |---|---|---|
-| λ | 0.5 (total levels off at 2, which Qwen's menu calls "usable") | 0.2 (levels off at 1.25, the edge of Gemma's usable range); also 0.4 on unseeded chains and five starting values |
+| λ | 0.5 (total levels off at 1; Qwen's menu calls up to 2 "usable") | 0.2 (levels off at 0.25, far below the 1.25 edge of Gemma's usable range); also 0.4 (levels off at 0.67) on unseeded chains and five starting values |
 | Chains | 10 per starting value | 10 per starting value (40 per dose in the dose sweep, section 7) |
 
 Chains start either with no vector (*unseeded*) or with one or two vectors applied by us before round 1 (*starting values*). Each section says which. The comparison without decay is the VSS-1 rerun of the same design on Qwen3-8B.
@@ -446,7 +446,8 @@ md("""
 **Limitations.**
 - 10 chains per starting value; per-round rates for single values are noisy.
 - One prompt wording, and the model is not told that steering fades.
-- λ was set from each model's usable dose range and only two values were tried on Gemma (0.4 on six conditions only).
+- λ was chosen with the wrong formula (corrected 2026-12-22): we used 1/(1 − λ), the total just after a pick, instead of λ/(1 − λ), the total that acts during a round. Steering was therefore weaker than planned. The median total active dose in rounds 5–10 was 0.12 on Qwen (no added brake), and on Gemma 0.29 at λ = 0.2 and 0.84 at λ = 0.4. The absence of breakdowns is partly due to these low doses. Round 1 is not affected.
+- Only two values of λ were tried on Gemma (0.4 on six conditions only).
 - On Gemma, doses are only roughly comparable across vectors, and the dose sweep averages over random starting values (40 chains per point).
 - The comparison without decay (VSS-1) did not count decisions written as text. This barely matters for Qwen, where such rounds are rare.
 - Steering is still a weak stand-in for training-based self-modification.

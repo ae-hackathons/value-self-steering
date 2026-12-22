@@ -235,6 +235,7 @@ md("""
 Together with VSS-9 (two more models, unsteered take rates from 3% to 100%), the frequency of self-modification is the least stable quantity in this setup, and the direction (openness up, self-enhancement down) the most stable.
 
 **Limitations.**
+- Steering in later rounds was weaker than planned, because λ (taken from VSS-7) was chosen with the wrong formula (corrected 2026-12-22): the total active during a round levels off at λ/(1 − λ) for repeated picks at dose 1, not 1/(1 − λ). The median total active dose in rounds 5–10 was, on Qwen, 0.12 (original), 0.31 (paraphrase) and 0.06 (no value words), and on Gemma 0.29 (original) and 0.27 (paraphrase). The absence of breakdowns is partly due to these low doses. End states include the round-10 pick at full dose, before it decays, so no round ran in that state.
 - One paraphrase; a second paraphrase would show how much of the shift is this particular rewording.
 - 10 unsteered chains per run, and 10 chains per starting value.
 - The no-value-words variant was only run on Qwen; the paraphrase only on Qwen and Gemma.

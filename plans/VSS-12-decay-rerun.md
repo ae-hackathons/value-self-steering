@@ -77,3 +77,7 @@ a valid outcome.
   All five Gemma 4 31B run sets submitted at λ = 0.4 without a new pilot, since the VSS-7 runs at 0.4 meet the gate
   (repeated picks at 1.2 level off at 0.8, so below the 1.25 target). Done so far: main runs of MiniCPM, Qwen3-4B,
   Granite and Qwen3-8B; Qwen3-8B with humility, with personal safety, and both prompt variants.
+- 2026-12-22: All runs finished, priorities 0-3. The eight last extra Qwen3 jobs were cancelled before they started and
+  resubmitted unchanged (87446, 87447), because reordering the queue had put them on a hold. One Gemma 4 31B
+  paraphrase job (87441_0) hit a storage error in its text log; its eval log is complete (30 chains, all rounds judged).
+  Next: menu-position check, transcripts, report.

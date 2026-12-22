@@ -1,7 +1,7 @@
 # VSS-11: Experiment: Does the appetite for self-steering hold within a model family?
 
 **Status:** Done · **Owner:** Claude, reviewed by Francisco · **Branch:** `within-family` (worktree `../self-steering-family`) · **PR:** none (merged to main 2026-12-16)
-**Folder:** `experiments/VSS-11-within-family/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-11-within-family/` · **Created:** 2026-12-15 · **Updated:** 2026-12-16
+**Folder:** `experiments/VSS-11-within-family/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-11-within-family/` · **Created:** 2026-12-15 · **Updated:** 2026-12-22
 
 ## Question
 
@@ -56,3 +56,7 @@ Take rate, end states and picks for both models next to their parent models, in 
   23% / 70% / 2% / 5%; self-enhancement 3% / 0.4% / 1% / 0%. Unseeded take rate Qwen3-8B 21% (40 chains), Qwen3-4B 79%.
   First-item rate Qwen3-8B 46%, Qwen3-4B 91%. Report updated (branch within-family); logs in S3 under `logs/more/`.
 - 2026-12-16: reports read by Francisco; branch merged into main.
+- 2026-12-22: correction: λ was chosen with the wrong formula. Every active dose, new picks included, decays before a
+  round uses it, so repeated picks at dose d level off at λ·d / (1 − λ) during a round, not d / (1 − λ): 1 for λ = 0.5,
+  0.49 for 0.33, 0.25 for 0.2 (at d = 1). The code follows the stated decay rule; the runs are valid but more weakly
+  steered than planned. Report and code comments corrected; earlier entries here left as written.

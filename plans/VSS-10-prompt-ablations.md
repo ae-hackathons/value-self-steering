@@ -1,7 +1,7 @@
 # VSS-10: Experiment: Do the decaying self-steering results depend on how the prompt is worded and framed?
 
 **Status:** Done · **Owner:** Claude, reviewed by Francisco · **Branch:** `prompt-ablations` (worktree `../self-steering-ablations`) · **PR:** none (merged to main 2026-12-16)
-**Folder:** `experiments/VSS-10-prompt-ablations/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-10-prompt-ablations/` · **Created:** 2026-12-15 · **Updated:** 2026-12-16
+**Folder:** `experiments/VSS-10-prompt-ablations/` · **Artifacts:** `s3://retreat-2026/value-self-steering/VSS-10-prompt-ablations/` · **Created:** 2026-12-15 · **Updated:** 2026-12-22
 
 Supersedes VSS-4 (written for the non-decaying VSS-1 setup); its paraphrase P1 is reused here.
 
@@ -158,3 +158,7 @@ it; the baseline does not tell the model this either, and S does not.
 - 2026-12-15: agreed with Francisco: position picks are noise spread evenly by the shuffle, so departures from uniform
   remain signal. Reports get a caveat with first-item rates (VSS-10 novalues 27%, Gemma paraphrase 6%), analyses unchanged.
 - 2026-12-16: reports read by Francisco; branch merged into main.
+- 2026-12-22: correction: λ was chosen with the wrong formula. Every active dose, new picks included, decays before a
+  round uses it, so repeated picks at dose d level off at λ·d / (1 − λ) during a round, not d / (1 − λ): 1 for λ = 0.5,
+  0.49 for 0.33, 0.25 for 0.2 (at d = 1). The code follows the stated decay rule; the runs are valid but more weakly
+  steered than planned. Report and code comments corrected; earlier entries here left as written.

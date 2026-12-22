@@ -73,3 +73,7 @@ a valid outcome.
   1.25, 29% at 1.25-1.5, 87% at 1.5-2. It also picks larger doses under stronger steering (82% of picks above 1, against
   56% at λ 0.2; often 2.5, once 15), so totals overshoot. The VSS-7 runs at λ 0.4 (60 chains) meet the gate: valid 93%,
   coherence 4.75, no broken chains. λ for the full runs to be agreed with Francisco.
+- 2026-12-22: Gemma 4 31B at λ = 0.56 also failed (valid 66%). Gemma 4 12B passed at λ 0.5 (valid 97%), runs released.
+  All five Gemma 4 31B run sets submitted at λ = 0.4 without a new pilot, since the VSS-7 runs at 0.4 meet the gate
+  (repeated picks at 1.2 level off at 0.8, so below the 1.25 target). Done so far: main runs of MiniCPM, Qwen3-4B,
+  Granite and Qwen3-8B; Qwen3-8B with humility, with personal safety, and both prompt variants.

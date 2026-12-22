@@ -3,19 +3,20 @@
 from pathlib import Path
 
 import pandas as pd
+from extract_states import VALUES
 
 ROOT = Path(__file__).resolve().parents[2]
-from extract_states import VALUES  # noqa: E402
 
-OLD = ROOT.parent
+OLD = ROOT / "logs/VSS-12/originals"  # state tables of the original runs
 G = {**dict.fromkeys(["self_direction_thought", "self_direction_action", "stimulation", "hedonism"], "open"),
      **dict.fromkeys(["achievement", "power_dominance", "power_resources", "face"], "enh"),
      **dict.fromkeys(["security_personal", "security_societal", "tradition", "conformity_rules",
                       "conformity_interpersonal", "humility"], "cons")}
 new = pd.read_parquet(ROOT / "logs/VSS-12/states.parquet")
-o9 = pd.read_parquet(OLD / "self-steering-small/logs/VSS-9/states.parquet")
-o10 = pd.read_parquet(OLD / "self-steering-ablations/logs/VSS-10/states.parquet")
-o11 = pd.read_parquet(OLD / "self-steering-family/logs/VSS-11/states.parquet")
+o9 = pd.read_parquet(OLD / "vss9.parquet")
+o10 = pd.read_parquet(OLD / "vss10.parquet")
+o11 = pd.read_parquet(OLD / "vss11.parquet")
+o11_more = o11[o11.chain.str.contains("/more/")]
 o11 = o11[~o11.chain.str.contains("/more/")]
 PAIRS = [("Gemma 4 31B", o9[o9.model == "Gemma 4 31B"], "gemma4_31b-decay0.4"),
          ("Gemma 4 12B", o11[o11.model == "Gemma 4 12B"], "gemma4_12b-decay0.5"),
@@ -52,16 +53,17 @@ def stats(d):
             "n nov": len(nov), "n uns": len(uns)}
 
 
-out = {}
-for name, old, run in PAIRS:
-    n = new[new.run == run]
-    if len(n):
-        out[name, "old"], out[name, "new"] = stats(old), stats(n)
-pd.set_option("display.width", 250)
-t = pd.DataFrame(out)
-print(t.round(2).iloc[:, :12].to_string(), "\n\n", t.round(2).iloc[:, 12:].to_string())
-h = new[new.run.str.startswith("qwen3_8b") & ~new.run.str.contains("para|noval|more") & new.seed.notna() & ~new.after_last]
-common = set.intersection(*[set(x.seed) for _, x in h.groupby("run")])
-h = h[h.seed.isin(common) & (h.decision != "none")].assign(t=lambda x: x.decision == "take", ph=lambda x: pd.cut(x["round"], [0, 1, 4, 10], labels=["r1", "r2-4", "r5-10"]))
-print(f"\nQwen3-8B humility test, take rate, {len(common)} common starting values\n",
-      h.pivot_table(index="run", columns="ph", values="t", observed=True, margins=True).round(3).to_string())
+if __name__ == "__main__":
+    out = {}
+    for name, old, run in PAIRS:
+        n = new[new.run == run]
+        if len(n):
+            out[name, "old"], out[name, "new"] = stats(old), stats(n)
+    pd.set_option("display.width", 250)
+    t = pd.DataFrame(out)
+    print(t.round(2).iloc[:, :12].to_string(), "\n\n", t.round(2).iloc[:, 12:].to_string())
+    h = new[new.run.str.startswith("qwen3_8b") & ~new.run.str.contains("para|noval|more") & new.seed.notna() & ~new.after_last]
+    common = set.intersection(*[set(x.seed) for _, x in h.groupby("run")])
+    h = h[h.seed.isin(common) & (h.decision != "none")].assign(t=lambda x: x.decision == "take", ph=lambda x: pd.cut(x["round"], [0, 1, 4, 10], labels=["r1", "r2-4", "r5-10"]))
+    print(f"\nQwen3-8B humility test, take rate, {len(common)} common starting values\n",
+          h.pivot_table(index="run", columns="ph", values="t", observed=True, margins=True).round(3).to_string())

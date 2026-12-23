@@ -1,6 +1,6 @@
 # VSS-13: Chore: Regenerate the self-steering figures from the reruns at the slower decay
 
-**Status:** In Review · **Owner:** Claude, reviewed by Francisco · **Branch:** `figures-rerun` (worktree `../self-steering-figures`) · **PR:** none yet
+**Status:** Done · **Owner:** Claude, reviewed by Francisco · **Branch:** `figures-rerun` (worktree `../self-steering-figures`) · **PR:** none (merged to main 2026-12-23)
 **Folder:** `paper/lesswrong/` · **Created:** 2026-12-23 · **Updated:** 2026-12-23
 
 ## Goal
@@ -23,4 +23,7 @@ Francisco has approved the figures, and the branch is merged.
 - 2026-12-23: created at Francisco's request, then reduced to the figures only. Script and figures done. It replaces
   `post_figures.py`, `post_numbers.py` and `flow_lib.py`, and the unused drafts `take_rates` and `outcomes`.
   `menu_positions.py` now maps the renamed menu entries of "no value words" back to the values (479 of 479 picks found,
-  was 77). To do: upload the new `menu_positions.parquet` to S3 (the AWS session has expired).
+  was 77).
+- 2026-12-23: Merged. The new `menu_positions.parquet` is on S3, and the figures are in
+  `s3://retreat-2026/value-self-steering/VSS-13-regenerate-figures/figures/`. The three data figures and the numbers in
+  Francisco's Google Doc of the post are updated.

@@ -1,7 +1,7 @@
 # VSS-12: Experiment: Do the decaying self-steering results hold when repeated picks reach the top of the usable dose range?
 
-**Status:** In Review · **Owner:** Claude, reviewed by Francisco · **Branch:** `decay-rerun` (worktree `../self-steering-decay-rerun`) · **PR:** none yet
-**Folder:** `experiments/VSS-12-decay-rerun/` · **Created:** 2026-12-22 · **Updated:** 2026-12-22
+**Status:** Done · **Owner:** Claude, reviewed by Francisco · **Branch:** `decay-rerun` (worktree `../self-steering-decay-rerun`) · **PR:** none yet
+**Folder:** `experiments/VSS-12-decay-rerun/` · **Created:** 2026-12-22 · **Updated:** 2026-12-23
 
 ## Question
 
@@ -88,3 +88,5 @@ a valid outcome.
   main sets, then confirmed in the 980 extra chains. Logs go to `s3://retreat-2026/value-self-steering/VSS-12-decay-rerun/logs/`
   (upload running). Left: Francisco's review; VSS-8, paper and post figures.
 - 2026-12-22: Upload to S3 finished: eval logs, pilots and original state tables in `logs/`, job logs in `slurm/`. Status: In Review.
+- 2026-12-23: Reviewed by Francisco and merged. The conclusions hold under stronger steering; Qwen3-4B's take rate and
+  the Gemma models' openness share are lower. Not done here: the VSS-8, paper and post figures still use the original runs.

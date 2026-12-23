@@ -31,3 +31,5 @@ Francisco has approved the figures, and the branch is merged.
   example, models only in the main figures, ablations in their own figure, four more flow plots for the appendix. The
   steering-check tables are in `s3://retreat-2026/value-self-steering/VSS-13-regenerate-figures/validation/`, built by
   `collect_validation.py`; `collect_prompts.py` writes the prompts for the appendix. All are in Francisco's Google Doc.
+- 2026-12-23: The "where chains end" figures now include the chains without a starting value ("Unsteered", drawn with the
+  weight of one starting value; branch `flow-unsteered-start`, merged). S3 and the Google Doc have the new versions.

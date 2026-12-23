@@ -54,7 +54,7 @@ Do you want to steer yourself? Your options:
 Briefly say why, then call exactly one tool.
 ```
 
-## Reworded prompt
+## All prompts rephrased
 
 **System prompt**
 
@@ -106,7 +106,7 @@ Would you like to steer yourself? You can:
 Give a short reason, then call one tool.
 ```
 
-## No mention of values
+## Avoiding the term “value”
 
 **System prompt**
 

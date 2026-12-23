@@ -13,8 +13,8 @@ from inspect_ai.log import read_eval_log_sample, read_eval_log_sample_summaries
 
 HERE = Path(__file__).resolve().parent
 LOGS = HERE.parents[1] / "logs/VSS-12"
-RUNS = {"Original prompt": "more/qwen3_8b-decay0.6", "Reworded prompt": "qwen3_8b-paraphrase-decay0.6",
-        "No mention of values": "qwen3_8b-novalues-decay0.6"}
+RUNS = {"Original prompt": "more/qwen3_8b-decay0.6", "All prompts rephrased": "qwen3_8b-paraphrase-decay0.6",
+        "Avoiding the term “value”": "qwen3_8b-novalues-decay0.6"}
 
 
 def prompts(run: str) -> dict:

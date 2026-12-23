@@ -50,9 +50,9 @@ FLOW_MAIN = ["Gemma 4 12B", "MiniCPM5-2B"]  # post_where_chains_end; the other m
 # ablation figure, top to bottom: name, what changed, model -> run
 ABLATIONS = [
     ("Original prompt", ["Used in all other figures"], {"Gemma 4 31B": "Gemma 4 31B", "Qwen3-8B": "Qwen3-8B"}),
-    ("Reworded prompt", ["Same meaning, different wording;", "the menu of values stays the same"],
+    ("All prompts rephrased", ["Without changing the meaning", "(see appendix for details)"],
      {"Gemma 4 31B": "Gemma 4 31B, reworded prompt", "Qwen3-8B": "Qwen3-8B, reworded prompt"}),
-    ("No mention of values", ["Same prompt, but the menu describes", "tendencies instead of values"],
+    ("Avoiding the term “value”", ["In the descriptions of the options", "(see appendix for details)"],
      {"Qwen3-8B": "Qwen3-8B, no value words"}),
 ]
 # the example in post_steering_works: verbatim excerpts, checked against the data ("[...]" marks a cut)

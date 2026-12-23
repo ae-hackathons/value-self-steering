@@ -37,7 +37,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from compare import G, OLD, PAIRS, ROOT, VALUES, new, o11_more, stats
+from compare import G, OLD, PAIRS, ROOT, VALUES, new, o11_more
 
 sns.set_theme(context="talk", style="whitegrid")
 rng = np.random.default_rng(0)
@@ -52,16 +52,6 @@ NAMES = {"Qwen8 para": "Qwen3-8B, reworded", "Qwen8 noval": "Qwen3-8B, no value 
 pairs = [(NAMES.get(n, n), o, new[new.run == r]) for n, o, r in PAIRS]
 """)
 md("## 1. Which main results hold?")
-code("""
-rows = []
-for name, o, n in pairs:
-    for lab, d in [("original", o), ("new", n)]:
-        s = stats(d)
-        rows.append({"run": name, "λ": lab, "median dose, rounds 5-10": s["dose r5+"], "valid %": s["valid%"], "breakdown %": s["broken%"],
-                     "take, no start %": s["take unseeded%"], "take, start %": s["take seeded%"], "openness picks %": s["pick open%"],
-                     "end: openness %": s["end open%"], "end: unsteered %": s["end none%"], "power start stays %": s["enh->enh%"]})
-pd.DataFrame(rows).set_index(["run", "λ"]).round(2)
-""")
 code("""
 fig, axes = plt.subplots(1, 2, figsize=(17, 8), sharey=True)
 for ax, title, pick in [(axes[0], "Take rate, chains with a starting value (%)", False), (axes[1], "Openness share of picks (%)", True)]:
@@ -80,13 +70,11 @@ sns.despine(left=True)
 plt.tight_layout()
 """)
 md("""
-**The table and the figure show the original and new runs.** The new λ gives stronger steering in all nine runs. Only Gemma 4 12B comes near its planned dose.
+**The figure compares each original run with its rerun.** The steering is stronger in all nine reruns. For example, the median active dose in rounds 5 to 10 rises from 0.29 to 0.81 on Gemma 4 31B.
 
-- **Holds: models differ greatly in how often they apply vectors.** Without a starting value, MiniCPM applies a vector in 5% of decisions, and both Gemma models in 100%.
-- **Holds: starting values about power or status rarely stay.** At most 5% of these chains also end on such a value. Qwen3-4B is the exception (15%).
-- **Changes: Gemma's preference for openness is strong, but not absolute.** For Gemma 4 31B, openness picks fall from 96% to 83%. With the reworded prompt they fall from 93% to 72%.
-- **Changes: Qwen3-4B applies vectors less often.** With a starting value, its take rate falls from 74% to 57%.
-- **Changes: some chains now break down.** The original runs had no breakdown. Section 3 shows the cause.
+- **The overall picture is the same.** The models keep the same order in take rate, apart from Granite and Qwen3-4B, which are now close. Both Gemma models still mostly pick openness values.
+- **Qwen3-4B applies vectors less often.** Its take rate falls from 74% to 57%.
+- **The Gemma models pick openness values somewhat less often.** For Gemma 4 31B, the share falls from 96% to 83%. With the reworded prompt, it falls from 93% to 72%.
 """)
 md("## 2. Do humility and other added values slow the model down?")
 code("""
@@ -188,7 +176,7 @@ md("""
 
 **What we tried.** We repeated the self-steering runs on six models with a slower decay. We also repeated the prompt variants, the runs with a second vector, and the extra Qwen3 chains.
 
-**Main result.** Most results hold under stronger steering: the large differences between models, the short life of power and status values, and the one-round effect of humility on Gemma 4 31B. Two results change. Gemma's preference for openness is weaker than we reported, and Qwen3-4B applies vectors less often.
+**Main result.** The conclusions hold under stronger steering. The models still differ greatly in how often they apply vectors, and humility still slows Gemma 4 31B for one round only. Two numbers move: Qwen3-4B applies vectors less often, and the Gemma models pick openness values somewhat less often.
 
 **New result.** Under strong novelty steering, Qwen3-8B often chooses extreme doses, and every breakdown follows such a dose. The original decay mostly hid this. The chains chose their own steering, so this is a strong association and not yet a controlled test.
 

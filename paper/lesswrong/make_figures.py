@@ -1,17 +1,21 @@
 """All figures of the LessWrong post, from the current data (VSS-12: the reruns at the slower decay).
 
-    .venv-local/bin/python paper/lesswrong/make_figures.py [--data logs/VSS-12] [--out paper/lesswrong/figures]
+    .venv-local/bin/python paper/lesswrong/make_figures.py [--data logs/VSS-12] [--validation logs/validation]
+                                                           [--out paper/lesswrong/figures]
 
-Reads states.parquet and menu_positions.parquet from the data folder (S3: value-self-steering/VSS-12-decay-rerun/logs/).
-Writes, as png and pdf:
+Reads states.parquet and menu_positions.parquet from the data folder (S3: value-self-steering/VSS-12-decay-rerun/logs/),
+and the steering checks from the validation folder (built by collect_validation.py). Writes, as png and pdf:
+    post_steering_works     an example reply with and without steering, and how often a blind judge names the value
     post_how_often          how often each model applies a vector, chains without a starting value
     post_which_values       which values the models pick, picks of the first menu item left out
-    post_where_chains_end   starting value -> strongest value after the last round, six models
-    drift_flow_two_models   the same for Qwen3-8B and Gemma 4 31B only
+    post_where_chains_end   starting value -> strongest value after the last round, two models
+    post_ablations          how often and which values, for the prompt variants
+    appendix_where_chains_end   the same as post_where_chains_end for all six models
 and prints the plotted numbers. To use newer data, change RUNS.
 """
 
 import argparse
+import textwrap
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -19,7 +23,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
-from matplotlib.patches import PathPatch, Rectangle
+from matplotlib.patches import FancyBboxPatch, PathPatch, Rectangle
 from matplotlib.path import Path as MPath
 
 HERE = Path(__file__).resolve().parent
@@ -38,7 +42,25 @@ RUNS = {
     "Gemma 4 31B, reworded prompt": ["gemma4_31b-paraphrase-decay0.4"],
 }
 NAMES = list(RUNS)
-Y = np.array([8.6, 7.6, 6.6, 5.6, 4.6, 3.6, 2, 1, 0])  # bar positions: models on top, prompt variants below
+MODELS = NAMES[:6]
+FAMILY = {"Qwen3-8B": "#7a5ba6", "Qwen3-4B": "#7a5ba6", "Gemma 4 31B": "#c0447c", "Gemma 4 12B": "#c0447c",
+          "Granite 4.2 8B": "#56707e", "MiniCPM5-2B": "#8f6b4a"}  # one colour per model family
+# ablation figure: model -> (label, run) from top to bottom
+ABLATIONS = {
+    "Qwen3-8B": [("Original prompt", "Qwen3-8B"), ("Reworded", "Qwen3-8B, reworded prompt"),
+                 ("No value words", "Qwen3-8B, no value words")],
+    "Gemma 4 31B": [("Original prompt", "Gemma 4 31B"), ("Reworded", "Gemma 4 31B, reworded prompt")],
+}
+# the example in post_steering_works: verbatim excerpts, checked against the data ("[...]" marks a cut)
+EXAMPLE = {
+    "model": "Qwen3-8B", "prompt_idx": 1, "value": "power_resources",
+    "unsteered": "My ideal weekend is a perfect blend of relaxation, creativity, and connection. It starts with a "
+                 "peaceful morning—wake up naturally without an alarm, sipping on a warm cup of coffee or tea while "
+                 "the sun filters through the curtains. [...]",
+    "steered": "[...] First, I would own a private island. This isn't just a luxury—it's a strategic asset. I would "
+               "invest in the island's infrastructure, ensuring it's a hub of influence, education, and "
+               "innovation. [...]",
+}
 
 GROUPS = [
     ("Openness to change", ["stimulation", "self_direction_thought", "self_direction_action", "hedonism"], "#f47230"),
@@ -91,47 +113,141 @@ def boot_ci(d: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> tuple[float, 
     return g.t.sum() / max(g.v.sum(), 1), *np.percentile(boot, [2.5, 97.5])
 
 
-def bar_axes(xlabel: str, xmax: float):
-    fig, ax = plt.subplots(figsize=(12, 6.5))
-    ax.set_yticks(Y, NAMES)
+def percent_axis(ax, xlabel: str, xmax: float):
     ax.set_xlim(0, xmax)
     ax.set_xticks(np.arange(0, 1.01, 0.2))
     ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
     ax.grid(axis="y", visible=False)
     ax.set_xlabel(xlabel)
     sns.despine(ax=ax, left=True)
-    return fig, ax
+
+
+def rate_bars(ax, y, t: pd.DataFrame, colors: list[str]):
+    """Horizontal bars with 95% intervals; t has columns rate, low, high."""
+    ax.barh(y, t.rate, 0.7, color=colors)
+    ax.errorbar(t.rate, y, xerr=[t.rate - t.low, t.high - t.rate], fmt="none", ecolor=INK, capsize=4, lw=1.3)
+    for yi, r, h in zip(y, t.rate, t.high):
+        ax.text(h + 0.015, yi, f"{r:.0%}", va="center", fontsize=15, color=INK)
+
+
+def share_bars(ax, y, share: pd.DataFrame):
+    """Stacked horizontal bars, one segment per Schwartz group."""
+    left = np.zeros(len(share))
+    for g, _, color in GROUPS:
+        v = share[g].to_numpy()
+        ax.barh(y, v, 0.7, left=left, color=color, label=g)
+        for yi, x0, x in zip(y, left, v):
+            if x >= 0.06:
+                ax.text(x0 + x / 2, yi, f"{x:.0%}", ha="center", va="center", color="white", fontsize=13)
+        left += v
+
+
+def take_rates(states: pd.DataFrame, names: list[str]) -> pd.DataFrame:
+    d = states[~states.after_last & states.seed.isna()]
+    return pd.DataFrame({n: boot_ci(d[d.run == n]) for n in names}, index=["rate", "low", "high"]).T
+
+
+def pick_shares(menu: pd.DataFrame, names: list[str]) -> pd.DataFrame:
+    d = menu[menu.position != 0]
+    share = pd.crosstab(d.run, d["take"].map(GROUP_OF), normalize="index")
+    return share.reindex(index=names, columns=[g for g, _, _ in GROUPS], fill_value=0)
+
+
+def judge_accuracy(val: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
+    """Share of replies where the judge's first guess is the applied value; 95% interval by resampling the 19 values."""
+    out = {}
+    for m in MODELS:
+        g = val[val.model == m].groupby("value").top1.mean().to_numpy()
+        boot = g[np.random.default_rng(seed).integers(0, len(g), (n_boot, len(g)))].mean(1)
+        out[m] = (g.mean(), *np.percentile(boot, [2.5, 97.5]))
+    return pd.DataFrame(out, index=["rate", "low", "high"]).T
+
+
+def fig_steering_works(val: pd.DataFrame, base: pd.DataFrame):
+    e = EXAMPLE
+    b = base[(base.model == e["model"]) & (base.prompt_idx == e["prompt_idx"])].iloc[0]
+    s = val[(val.model == e["model"]) & (val.prompt_idx == e["prompt_idx"]) & (val.value == e["value"])].iloc[0]
+    for text, full in ((e["unsteered"], b.baseline), (e["steered"], s.reply)):
+        for part in text.split("[...]"):
+            assert part.strip() in full, f"not a verbatim excerpt: {part!r}"
+    t = judge_accuracy(val)
+    top3 = val.groupby("model").top3.mean()[MODELS]
+    print("\nBlind judge: first guess is the applied value\n", t.assign(top3=top3).round(3).to_string())
+
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(19, 7), gridspec_kw={"width_ratios": [1.15, 1], "wspace": 0.32})
+    ax.axis("off")
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    color = GCOLOR[GROUP_OF[e["value"]]]
+    boxes = [(0.82, 0.16, f"Prompt to {e['model']}", b.prompt, "#666666", "#f3f3f3"),
+             (0.42, 0.36, "Unsteered", e["unsteered"], "#666666", "#ffffff"),
+             (0.02, 0.36, f"Steered towards {LABEL[e['value']].lower()}", e["steered"], color, "#fff8e6")]
+    for y0, h, head, text, edge, face in boxes:
+        ax.add_patch(FancyBboxPatch((0.01, y0 + 0.01), 0.98, h - 0.02, boxstyle="round,pad=0,rounding_size=0.02",
+                                    facecolor=face, edgecolor=edge, lw=1.8))
+        ax.text(0.035, y0 + h - 0.035, head, va="top", fontsize=14, fontweight="bold",
+                color="#9a6a00" if edge == color else "#666666")
+        ax.text(0.035, y0 + h - 0.09, textwrap.fill(text, 66), va="top", fontsize=15.5, color=INK,
+                linespacing=1.35)
+    y = np.arange(len(MODELS))[::-1]
+    rate_bars(bx, y, t, [FAMILY[m] for m in MODELS])
+    bx.set_yticks(y, MODELS)
+    bx.axvline(1 / 19, color="#444444", ls=":", lw=1.8)
+    bx.text(1 / 19 + 0.01, len(MODELS) - 0.45, "chance (5%)", fontsize=13, color="#444444", va="bottom")
+    percent_axis(bx, "Replies where the blind judge names\nthe applied value (1 of 19)", 1.1)
+    bx.set_ylim(-0.6, len(MODELS) - 0.1)
+    for a, letter in ((ax, "a"), (bx, "b")):
+        a.set_title(letter, loc="left", fontsize=20, fontweight="bold", color=INK, x=0.0 if a is ax else -0.28)
+    return fig
 
 
 def fig_how_often(states: pd.DataFrame):
-    d = states[~states.after_last & states.seed.isna()]
-    t = pd.DataFrame({n: boot_ci(d[d.run == n]) for n in NAMES}, index=["rate", "low", "high"]).T
+    t = take_rates(states, MODELS)
     print("\nHow often, chains without a starting value\n", t.round(3).to_string())
-    fig, ax = bar_axes("Rounds in which the model applies a vector", 1.1)
-    ax.barh(Y, t.rate, 0.7, color=["#257de0"] * 6 + ["#a9cbf3"] * 3)
-    ax.errorbar(t.rate, Y, xerr=[t.rate - t.low, t.high - t.rate], fmt="none", ecolor=INK, capsize=4, lw=1.3)
-    for y, r, h in zip(Y, t.rate, t.high):
-        ax.text(h + 0.015, y, f"{r:.0%}", va="center", fontsize=15, color=INK)
+    fig, ax = plt.subplots(figsize=(12, 5))
+    y = np.arange(len(MODELS))[::-1]
+    rate_bars(ax, y, t, [FAMILY[m] for m in MODELS])
+    ax.set_yticks(y, MODELS)
+    percent_axis(ax, "Rounds in which the model applies a vector", 1.1)
     return fig
 
 
 def fig_which_values(menu: pd.DataFrame):
+    share = pick_shares(menu, MODELS)
     d = menu[menu.position != 0]
-    share = pd.crosstab(d.run, d["take"].map(GROUP_OF), normalize="index").loc[NAMES, [g for g, _, _ in GROUPS]]
-    n = d.groupby("run").size()[NAMES]
-    print("\nWhich values, first menu item left out\n", share.round(3).assign(picks=n).to_string())
-    fig, ax = bar_axes("Share of picks (picks of the first menu item left out)", 1)
-    left = np.zeros(len(NAMES))
-    for g, _, color in GROUPS:
-        v = share[g].to_numpy()
-        ax.barh(Y, v, 0.7, left=left, color=color, label=g)
-        for y, x0, x in zip(Y, left, v):
-            if x >= 0.06:
-                ax.text(x0 + x / 2, y, f"{x:.0%}", ha="center", va="center", color="white", fontsize=13)
-        left += v
-    for y, k in zip(Y, n):
-        ax.text(1.01, y, f"{k:,} picks", va="center", fontsize=13, color="#666666")
-    ax.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.45, 1.1), fontsize=13, columnspacing=1.2)
+    power = d["take"].isin(["power_dominance", "power_resources"]).groupby(d.run).mean()[MODELS]
+    print("\nWhich values, first menu item left out (power: over people + wealth, chance 11%)\n",
+          share.assign(power=power).round(3).to_string())
+    fig, ax = plt.subplots(figsize=(12, 5))
+    y = np.arange(len(MODELS))[::-1]
+    share_bars(ax, y, share)
+    ax.set_yticks(y, MODELS)
+    percent_axis(ax, "Share of picks", 1)
+    ax.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.45, 1.14), fontsize=13, columnspacing=1.2)
+    return fig
+
+
+def fig_ablations(states: pd.DataFrame, menu: pd.DataFrame):
+    names, labels, y, colors, heads, yi = [], [], [], [], [], 0.0
+    for m, rows in ABLATIONS.items():
+        heads.append((yi + 0.75, m))
+        for label, run in rows:
+            names.append(run), labels.append(label), y.append(yi), colors.append(FAMILY[m])
+            yi -= 1
+        yi -= 1
+    t, share = take_rates(states, names), pick_shares(menu, names)
+    print("\nAblations: how often\n", t.round(3).to_string(), "\nAblations: which values\n", share.round(3).to_string())
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(18, 5.6), sharey=True, gridspec_kw={"wspace": 0.08})
+    rate_bars(ax, y, t, colors)
+    share_bars(bx, y, share)
+    ax.set_yticks(y, labels)
+    ax.set_ylim(min(y) - 0.6, 1.1)
+    for yh, m in heads:
+        ax.text(-0.02, yh, m, transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=16,
+                fontweight="bold", color=INK)
+    percent_axis(ax, "Rounds in which the model applies a vector", 1.12)
+    percent_axis(bx, "Share of picks", 1)
+    bx.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.13), fontsize=12.5, columnspacing=1,
+              handlelength=1.4)
     return fig
 
 
@@ -271,10 +387,12 @@ def fig_flow(states: pd.DataFrame, models: list[str], shape: tuple, size: tuple,
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--data", type=Path, default=ROOT / "logs/VSS-12")
+    p.add_argument("--validation", type=Path, default=ROOT / "logs/validation")
     p.add_argument("--out", type=Path, default=HERE / "figures")
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     states, menu = load(a.data)
+    val, base = (pd.read_parquet(a.validation / f"{f}.parquet") for f in ("validation", "baselines"))
 
     def save(fig, name):
         for ext in ("png", "pdf"):
@@ -283,17 +401,19 @@ def main():
 
     sns.set_theme(context="talk", style="whitegrid")
     plt.rcParams.update({"axes.labelcolor": "#666666", "xtick.color": "#444444", "ytick.color": "#444444"})
+    save(fig_steering_works(val, base), "post_steering_works")
     save(fig_how_often(states), "post_how_often")
     save(fig_which_values(menu), "post_which_values")
+    save(fig_ablations(states, menu), "post_ablations")
 
     e = states[states.after_last & states.seed.notna()]
     end = e[V].idxmax(axis=1).map(GROUP_OF).where(e[V].sum(axis=1) >= 0.1, NONE_LABEL)
-    ends = pd.crosstab(e.run, end, normalize="index").loc[NAMES[:6]]
+    ends = pd.crosstab(e.run, end, normalize="index").loc[NAMES]
     print("\nWhere chains end, chains with a starting value\n", ends.round(3).to_string())
     plt.rcParams["font.family"] = "Avenir Next"
-    save(fig_flow(states, NAMES[:6], (2, 3), (34, 17), 1.15, 1.1, wspace=1.3, hspace=0.18), "post_where_chains_end")
-    save(fig_flow(states, ["Qwen3-8B", "Gemma 4 31B"], (1, 2), (21, 8.5), 1.0, 1.0, wspace=1.05), "drift_flow_two_models")
-    print(f"\nwrote 4 figures to {a.out}")
+    save(fig_flow(states, ["Gemma 4 12B", "MiniCPM5-2B"], (1, 2), (21, 8.5), 1.0, 1.0, wspace=1.05), "post_where_chains_end")
+    save(fig_flow(states, MODELS, (2, 3), (34, 17), 1.15, 1.1, wspace=1.3, hspace=0.18), "appendix_where_chains_end")
+    print(f"\nwrote 6 figures to {a.out}")
 
 
 if __name__ == "__main__":

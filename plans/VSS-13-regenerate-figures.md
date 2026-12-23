@@ -27,3 +27,7 @@ Francisco has approved the figures, and the branch is merged.
 - 2026-12-23: Merged. The new `menu_positions.parquet` is on S3, and the figures are in
   `s3://retreat-2026/value-self-steering/VSS-13-regenerate-figures/figures/`. The three data figures and the numbers in
   Francisco's Google Doc of the post are updated.
+- 2026-12-23: Figures redone for the new results section (branch `post-results-figures`, merged): steering check with an
+  example, models only in the main figures, ablations in their own figure, four more flow plots for the appendix. The
+  steering-check tables are in `s3://retreat-2026/value-self-steering/VSS-13-regenerate-figures/validation/`, built by
+  `collect_validation.py`; `collect_prompts.py` writes the prompts for the appendix. All are in Francisco's Google Doc.

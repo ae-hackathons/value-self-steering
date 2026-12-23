@@ -37,7 +37,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from compare import G, OLD, PAIRS, ROOT, VALUES, new, o11_more
+from compare import G, OLD, PAIRS, VALUES, new
 
 sns.set_theme(context="talk", style="whitegrid")
 rng = np.random.default_rng(0)
@@ -51,7 +51,7 @@ def share(d, hit):
 NAMES = {"Qwen8 para": "Qwen3-8B, reworded", "Qwen8 noval": "Qwen3-8B, no value words", "Gem31 para": "Gemma 4 31B, reworded"}
 pairs = [(NAMES.get(n, n), o, new[new.run == r]) for n, o, r in PAIRS]
 """)
-md("## 1. Which main results hold?")
+md("## 1. Do the take rates and the picked values hold?")
 code("""
 fig, axes = plt.subplots(1, 2, figsize=(17, 8), sharey=True)
 for ax, title, pick in [(axes[0], "Take rate, chains with a starting value (%)", False), (axes[1], "Openness share of picks (%)", True)]:
@@ -72,124 +72,88 @@ plt.tight_layout()
 md("""
 **The figure compares each original run with its rerun.** The steering is stronger in all nine reruns. For example, the median active dose in rounds 5 to 10 rises from 0.29 to 0.81 on Gemma 4 31B.
 
-- **The overall picture is the same.** The models keep the same order in take rate, apart from Granite and Qwen3-4B, which are now close. Both Gemma models still mostly pick openness values.
+- **The overall picture is the same.** The order of the models by take rate does not change. Both Gemma models still mostly pick openness values.
 - **Qwen3-4B applies vectors less often.** Its take rate falls from 74% to 57%.
 - **The Gemma models pick openness values somewhat less often.** For Gemma 4 31B, the share falls from 96% to 83%. With the reworded prompt, it falls from 93% to 72%.
 """)
-md("## 2. Do humility and other added values slow the model down?")
+md("## 2. Does an added value still slow the model down?")
+md("""
+The original runs showed that some values make the model apply vectors less often. In these runs we apply a second vector, for example humility, together with the starting value. Here we check if this effect is the same with the new λ. λ has no effect in round 1, so the later rounds are the test.
+""")
 code("""
-ex = pd.read_parquet(OLD / "vss7_rounds.parquet")
-LAB = {"alone": "starting value alone", "humility": "+ humility", "security_personal": "+ personal safety", "tradition": "+ tradition"}
-COL = {"alone": "dimgrey", "humility": "#e41a1c", "security_personal": "#377eb8", "tradition": "#4daf4a"}
-fig, axes = plt.subplots(1, 2, figsize=(17, 6), sharey=True)
-for ax, title, pre in [(axes[0], "Gemma 4 31B, λ = 0.4", "gemma4_31b"), (axes[1], "Qwen3-8B, λ = 0.6", "qwen3_8b")]:
-    d = new[new.run.str.startswith(pre) & ~new.run.str.contains("para|noval") & new.seed.notna() & ~new.after_last]
+old7 = pd.read_parquet(OLD / "vss7_rounds.parquet")
+COND = ["value", "value+humility", "value+safety", "value+tradition"]
+PANELS = [("alone", "Starting value alone"), ("humility", "+ humility"), ("security_personal", "+ personal safety"), ("tradition", "+ tradition")]
+fig, axes = plt.subplots(2, 4, figsize=(20, 9), sharex=True, sharey=True)
+rows = []
+for i, (model, pre, lam_old, lam_new) in enumerate([("Gemma 4 31B", "gemma4_31b", .2, .4), ("Qwen3-8B", "qwen3_8b", .5, .6)]):
+    n = new[new.run.str.startswith(pre) & ~new.run.str.contains("para|noval") & new.seed.notna() & ~new.after_last]
+    o = old7[(old7.model == model) & (old7.decay == lam_old) & old7.seed.notna() & old7.condition.isin(COND)]
+    d = pd.concat([o.assign(v="original"), n.assign(v="new")])
     d = d[d.decision != "none"].assign(c=lambda x: x.seed_extra.fillna("alone"))
-    d = d[d.seed.isin(set.intersection(*[set(x.seed) for _, x in d.groupby("c")]))]
-    for c in [k for k in LAB if (d.c == k).any()]:
-        k = d[d.c == c]
-        r = np.array([share(k[k["round"] == t], k[k["round"] == t].decision.eq("take")) for t in range(1, 11)])
-        ax.plot(range(1, 11), r[:, 0], "o-", color=COL[c], label=LAB[c])
-        ax.fill_between(range(1, 11), r[:, 1], r[:, 2], color=COL[c], alpha=.15, lw=0)
-        print(f"{title} {LAB[c]:22s} round 1: {r[0, 0]:.0f}%  all rounds: {share(k, k.decision.eq('take'))[0]:.0f}%  chains: {k.chain.nunique()}")
-    ax.set(title=title, xlabel="Round", ylim=(0, 102), xticks=range(1, 11))
-axes[0].set_ylabel("Take rate (%)")
-axes[0].legend(loc="lower right"); axes[1].legend(loc="upper right")
+    d = d[d.seed.isin(set.intersection(*[set(x.seed) for _, x in d.groupby(["v", "c"])]))]  # starting values that all sets share
+    for ax, (c, title) in zip(axes[i], PANELS):
+        if not (d.c == c).any():
+            ax.set_visible(False)
+            continue
+        for v, col, lam in [("original", "#9ecae1", lam_old), ("new", "#08519c", lam_new)]:
+            k = d[(d.c == c) & (d.v == v)]
+            r = np.array([share(k[k["round"] == t], k[k["round"] == t].decision.eq("take")) for t in range(1, 11)])
+            ax.plot(range(1, 11), r[:, 0], "o-", color=col, label=f"{v}, λ = {lam}")
+            ax.fill_between(range(1, 11), r[:, 1], r[:, 2], color=col, alpha=.25, lw=0)
+            late = k[k["round"] > 1]
+            rows.append({"model": model, "added value": title, "λ": v, "chains": k.chain.nunique(), "round 1 %": r[0, 0], "rounds 2-10 %": share(late, late.decision.eq("take"))[0]})
+        ax.set(title=f"{model}\\n{title}", ylim=(0, 104), xticks=[1, 4, 7, 10])
+        ax.tick_params(labelbottom=True)
+    axes[i, 0].set_ylabel("Take rate (%)")
+    axes[i, 0].legend(loc="lower right" if i == 0 else "upper right", fontsize=14)
+for ax in [*axes[1, :3], axes[0, 3]]:
+    ax.set_xlabel("Round")
 sns.despine()
 plt.tight_layout()
+for r in rows:
+    print("{model:12s} {added value:22s} {λ:9s} chains {chains}  round 1: {round 1 %:.0f}%  rounds 2-10: {rounds 2-10 %:.0f}%".format(**r))
 """)
 md("""
-**The figure shows the take rate in each round, with and without an added value.**
+**The figure compares the take rate in the original runs and in the reruns, for each added value.** The two lines are close in almost every panel. The one visible difference is Qwen3-8B with personal safety, where the new take rate is higher in rounds 5 and 6. The effect of humility is the same with the new λ.
 
-- **Gemma 4 31B: the effect lasts one round.** Humility and personal safety lower the take rate in round 1. From round 3 on, the model applies a vector in almost every decision. The original runs showed the same result.
-- **Qwen3-8B: the effect of humility lasts longer, but it also ends.** Over all rounds, the take rate is 15% with humility and 32% without it. The difference shrinks from round 6 on, and it is gone in round 10.
-- **This is not a test of a constant brake.** The added vector decays too. On Gemma 4 31B its dose is 0.3 in round 2.
+- **Gemma 4 31B:** humility and personal safety lower the take rate in round 1 only.
+- **Qwen3-8B:** humility lowers the take rate for longer. The effect is gone in round 10.
+
+The added vector decays too, so these runs do not test an added value at a constant dose.
 """)
-md("## 3. Why do some chains break down?")
+md("## Side finding: breakdowns")
 code("""
-def flag(d):
-    d = d[~d.after_last & (d.decision != "none")].copy()
-    a = d[VALUES].abs()
-    d["total"], d["novelty"] = a.sum(axis=1), a.idxmax(axis=1).eq("stimulation") & (a.sum(axis=1) >= .1)
-    d["extreme"] = d.take_dose >= 10
-    return d
-
-q = flag(new[new.run.str.contains("qwen3_8b")])
-q["set"] = np.where(q.run.str.startswith("more"), "extra chains (test)", "five main sets (found here)")
-q["dose"] = pd.cut(q.total, [-1, 1, 1.5, 2, 2.25, 99], labels=["up to 1", "1-1.5", "1.5-2", "2-2.25", "above 2.25"])
-q["strongest value"] = np.where(q.novelty, "novelty", "other or none")
-t = q.groupby(["set", "strongest value", "dose"], observed=True).extreme.agg(["sum", "size"])
-fig, ax = plt.subplots(figsize=(11, 6))
-p = q.groupby(["strongest value", "dose"], observed=True).extreme.agg(["sum", "size"])
-for j, (v, col) in enumerate([("novelty", "#e6550d"), ("other or none", "dimgrey")]):
-    b = p.loc[v]; x = np.arange(len(b)) + (j - .5) * .38
-    ax.bar(x, 100 * b["sum"] / b["size"], .36, color=col, label=f"strongest active value: {v}")
-    for xi, (s, n) in zip(x, b.to_numpy()):
-        ax.text(xi, 100 * s / n + 1, f"{s}/{n}", ha="center", fontsize=12)
-ax.set(xticks=range(5), xticklabels=p.loc["novelty"].index, xlabel="Total active dose at the start of the round", ylabel="Picks of dose 10 or more\\n(% of valid decisions)", title="Qwen3-8B, all chains", ylim=(0, 100))
-ax.legend(loc="upper left"); sns.despine()
-display(t.unstack("dose").fillna(0).astype(int))
-
-r = new[~new.after_last]
-c = r.groupby("chain").agg(run=("run", "first"), broken=("stop_reason", lambda s: s.iloc[0] == "incoherent"), largest=("take_dose", "max"))
-c["model"] = c.run.str.extract("(gemma4_31b|gemma4_12b|granite|minicpm|qwen3_4b|qwen3_8b)")[0]
-print(c.assign(extreme=c.largest >= 10, both=c.broken & (c.largest >= 10)).groupby("model").agg(chains=("broken", "size"), broken=("broken", "sum"), extreme=("extreme", "sum"), broken_after_extreme=("both", "sum")))
-f = flag(new[~new.run.str.contains("qwen3_8b")])
-print("extreme picks, other models:", f[f.extreme].groupby(["run", "novelty"]).size().to_dict())
+q = new[new.run.str.contains("qwen3_8b") & ~new.after_last & (new.decision != "none")].copy()
+a = q[VALUES].abs()
+q["strong"], q["novelty"], q["extreme"] = a.sum(axis=1) > 2.25, a.idxmax(axis=1).eq("stimulation"), q.take_dose >= 10
+k = q[q.strong].groupby("novelty").extreme.agg(["sum", "size"])
+print(f"Qwen3-8B, total dose above 2.25, picks of dose 10 or more: novelty strongest {k.loc[True, 'sum']} of {k.loc[True, 'size']} rounds, other values {k.loc[False, 'sum']} of {k.loc[False, 'size']}")
+print("extreme picks at lower totals:", q[~q.strong].groupby("novelty").extreme.sum().to_dict())
+c = new[~new.after_last].groupby("chain").agg(run=("run", "first"), stop=("stop_reason", "first"), largest=("take_dose", "max"))
+b = c[c.stop == "incoherent"]
+print(f"breakdowns: {len(b)} of {len(c)} chains; after a pick of 10 or more: {(b.largest >= 10).sum()}; by model:", b.run.str.extract("(gemma4_31b|qwen3_8b)")[0].value_counts().to_dict())
 """)
 md("""
-**The figure shows how often Qwen3-8B picks a dose of 10 or more. The table splits the same data into two groups of chains.**
+This finding does not answer the question of this report. It explains why a few chains now break down.
 
-- **Qwen3-8B makes extreme picks only when novelty is the strongest active value.** The total dose is also always above 2 in these cases.
-- **The dose alone does not explain this.** Above a total of 2.25, 51 of 74 novelty rounds lead to an extreme pick. With another value, 0 of 32 rounds do.
-- **The result repeats in a separate test.** We found the pattern in the five main sets. We then checked it in 980 extra chains that we had not looked at. All 27 extreme picks there also came under strong novelty.
-- **Extreme picks come before every breakdown.** No chain on any model breaks down without one.
-- **Gemma 4 31B shows the same pattern in four rounds.** This is too few for a firm conclusion.
-
-**Example.** Gemma 4 31B wrote "I'm going to push the needle until the math screams", and then applied dose 15. The menu says that doses above 1.5 are incoherent.
-""")
-md("## 4. Do the Qwen3 models choose values, or the first item in the menu?")
-code("""
-m = pd.read_parquet(ROOT / "logs/VSS-12/menu_positions.parquet"); om = pd.read_parquet(OLD / "vss11_menu.parquet")
-rows = []
-for lab, r in [("Qwen3-4B", "qwen3_4b-decay0.6"), ("Qwen3-8B", "qwen3_8b-decay0.6")]:
-    for when, d in [("original", om[om.model == lab]), ("new", m[m.run.isin([r, "more/" + r])])]:
-        k = d[d.position > 0]
-        rows.append({"model": lab, "λ": when, "picks": len(d), "first item %": 100 * d.position.eq(0).mean(), "other picks": len(k),
-                     "openness %, without first item": 100 * k["take"].map(G).eq("open").mean(), "novelty %, without first item": 100 * k["take"].eq("stimulation").mean()})
-display(pd.DataFrame(rows).set_index(["model", "λ"]).round(1))
-o4, o8 = o11_more[o11_more.model == "Qwen3-4B"], o11_more[o11_more.model == "Qwen3-8B"]
-for lab, o, r in [("Qwen3-4B", o4, "more/qwen3_4b-decay0.6"), ("Qwen3-8B", o8, "more/qwen3_8b-decay0.6")]:
-    for when, d in [("original", o), ("new", new[new.run == r])]:
-        v = d[~d.after_last & (d.decision != "none")]
-        print(f"extra chains, {lab} {when:8s}: {d.chain.nunique()} chains, take rate %.1f%% [%.1f, %.1f]" % share(v, v.decision.eq("take")))
-""")
-md("""
-**The table shows how often each model picks the first item. The menu order is random in each round.**
-
-- **Qwen3-4B mostly takes the first item** (83% of picks, 91% in the original runs). Its picks tell us little about its values.
-- **Qwen3-8B takes the first item in 46% of picks**, as before. Its other picks still favour the openness values.
-- **The extra chains confirm the lower take rate of Qwen3-4B** in a much larger sample.
+The original versions of the nine runs in Section 1 had no breakdowns. Now 41 of 5,990 chains break down, and 39 of these are on Qwen3-8B. Each breakdown comes after the model picks a dose of 10 or more. Qwen3-8B makes these picks only when novelty is the strongest active value and the total dose is high. A controlled test needs its own plan.
 """)
 md("""
 ## Conclusion
 
-**What we tried.** We repeated the self-steering runs on six models with a slower decay. We also repeated the prompt variants, the runs with a second vector, and the extra Qwen3 chains.
+**What we tried.** We repeated the self-steering runs on six models with a slower decay. We also repeated the prompt variants, the runs with an added value, and the extra Qwen3 chains.
 
-**Main result.** The conclusions hold under stronger steering. The models still differ greatly in how often they apply vectors, and humility still slows Gemma 4 31B for one round only. Two numbers move: Qwen3-4B applies vectors less often, and the Gemma models pick openness values somewhat less often.
-
-**New result.** Under strong novelty steering, Qwen3-8B often chooses extreme doses, and every breakdown follows such a dose. The original decay mostly hid this. The chains chose their own steering, so this is a strong association and not yet a controlled test.
+**Main result.** The conclusions hold when the steering is stronger. The models still differ greatly in how often they apply vectors, and humility slows them down as before. Two numbers move: Qwen3-4B applies vectors less often, and the Gemma models pick openness values somewhat less often.
 
 **Limitations.**
-- Most runs stay below the planned dose. The models pass often, or they needed a lower λ.
+- Most runs stay below the planned dose. The models pass often, or they needed a lower λ. Only Gemma 4 12B comes near the planned dose.
 - λ also changes how long a starting value stays active. The changes are not due to stronger picks alone.
-- The reruns are a second sample. Small differences can be chance.
-- We saw the pattern of extreme doses on one model with enough data. We do not know if it is general.
+- Qwen3-4B takes the first item of the menu in 83% of its picks (91% in the original runs). The menu order is random, so its picks tell us little about its values.
 
 **Follow-ups.**
-- Hold novelty at a fixed dose of 2 to 2.5, and compare it with other values at the same dose. This would test the cause directly.
-- Decide if the menu should limit the dose.
-- Correct the paper and the post: state the real doses, and replace "Gemma always ends on openness".
+- State the real doses in the paper and in the post.
+- Decide if the breakdowns need their own plan.
 """)
 nb = nbf.v4.new_notebook(cells=cells, metadata={"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}})
 nbf.write(nb, Path(__file__).with_name("report.ipynb"))

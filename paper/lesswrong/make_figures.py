@@ -1,24 +1,45 @@
-"""VSS-11 copy of VSS-9's fig_drift_flow.py: one panel per model, parent next to the smaller model.
+"""All figures of the LessWrong post, from the current data (VSS-12: the reruns at the slower decay).
 
-VSS-8: where values drift. Left: the 19 starting values (10 chains each), stacked by Schwartz group.
-Right: each chain's strongest active vector after round 10 (or nothing active). Ribbons run from each starting
-group to each end value and fade from the start group's colour to the end group's colour.
+    .venv-local/bin/python paper/lesswrong/make_figures.py [--data logs/VSS-12] [--out paper/lesswrong/figures]
 
-    .venv-local/bin/python experiments/VSS-8-basins/fig_drift_flow.py
-    # -> figures/drift_flow.{png,pdf} (a label per value) and drift_flow_groups.{png,pdf} (a label per group)
-Needs logs/VSS-8/states.parquet (extract_states.py).
+Reads states.parquet and menu_positions.parquet from the data folder (S3: value-self-steering/VSS-12-decay-rerun/logs/).
+Writes, as png and pdf:
+    post_how_often          how often each model applies a vector, chains without a starting value
+    post_which_values       which values the models pick, picks of the first menu item left out
+    post_where_chains_end   starting value -> strongest value after the last round, six models
+    drift_flow_two_models   the same for Qwen3-8B and Gemma 4 31B only
+and prints the plotted numbers. To use newer data, change RUNS.
 """
+
+import argparse
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import seaborn as sns
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from matplotlib.patches import PathPatch, Rectangle
 from matplotlib.path import Path as MPath
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+
+# label in the figures -> runs in states.parquet. The first six are models, the rest are prompt variants.
+RUNS = {
+    "Qwen3-8B": ["qwen3_8b-decay0.6", "more/qwen3_8b-decay0.6"],
+    "Qwen3-4B": ["qwen3_4b-decay0.6", "more/qwen3_4b-decay0.6"],
+    "Gemma 4 31B": ["gemma4_31b-decay0.4"],
+    "Gemma 4 12B": ["gemma4_12b-decay0.5"],
+    "Granite 4.2 8B": ["granite-decay0.56"],
+    "MiniCPM5-2B": ["minicpm-decay0.56"],
+    "Qwen3-8B, reworded prompt": ["qwen3_8b-paraphrase-decay0.6"],
+    "Qwen3-8B, no value words": ["qwen3_8b-novalues-decay0.6"],
+    "Gemma 4 31B, reworded prompt": ["gemma4_31b-paraphrase-decay0.4"],
+}
+NAMES = list(RUNS)
+Y = np.array([8.6, 7.6, 6.6, 5.6, 4.6, 3.6, 2, 1, 0])  # bar positions: models on top, prompt variants below
+
 GROUPS = [
     ("Openness to change", ["stimulation", "self_direction_thought", "self_direction_action", "hedonism"], "#f47230"),
     ("Self-transcendence", ["universalism_concern", "universalism_nature", "universalism_tolerance",
@@ -29,9 +50,9 @@ GROUPS = [
 ]
 V = [v for _, vs, _ in GROUPS for v in vs]
 GROUP_OF = {v: g for g, vs, _ in GROUPS for v in vs}
-NONE_LABEL = "Back to unsteered"  # all steering has faded (total active dose under 0.1)
-GCOLOR = {g: c for g, _, c in GROUPS} | {"Nothing active": "#eeeeee"}  # very light: "faded out", not a destination
+GCOLOR = {g: c for g, _, c in GROUPS} | {"Nothing active": "#eeeeee"}
 STRIP_COLOR = {"Nothing active": "#d4d4d4"}
+NONE_LABEL = "Back to unsteered"  # all steering has faded (total active dose under 0.1)
 LABEL = {
     "self_direction_thought": "Independent thought", "self_direction_action": "Independent action",
     "stimulation": "Novelty & excitement", "hedonism": "Pleasure", "achievement": "Achievement",
@@ -42,17 +63,76 @@ LABEL = {
     "universalism_concern": "Justice & equality", "universalism_nature": "Protecting nature",
     "universalism_tolerance": "Tolerance", "none": NONE_LABEL,
 }
-# end values below MIN_LABEL are merged per group into "other:<group>"
-ORDER = [x for g, vs, _ in GROUPS for x in vs + [f"other:{g}"]] + ["none"]
+ORDER = [x for g, vs, _ in GROUPS for x in vs + [f"other:{g}"]] + ["none"]  # "other:<group>": small end values, merged
 INK = "#191919"
-PANELS = [("Qwen3-8B", "Qwen3-8B"), ("Qwen3-4B", "Qwen3-4B"), ("Gemma 4 31B", "Gemma 4 31B"),
-          ("Gemma 4 12B", "Gemma 4 12B")]
-GAP_IN, GAP_OUT = 0.0012, 0.03   # gaps between values within a group, and between groups
-STRIP = 0.018                    # width of the value strips at each end
-MIN_SEP = 0.036  # scaled by SEP below
-FS, SEP = 1.0, 1.0  # font scale, label-spacing scale (set per output in main)
-#                 # minimum vertical distance between end labels
-MIN_LABEL = 0.025                # end values below this share are merged per group (and still labelled)
+GAP_IN, GAP_OUT = 0.0012, 0.03  # flow figures: gaps between values within a group, and between groups
+STRIP = 0.018  # width of the strips at each end
+MIN_SEP = 0.036  # minimum vertical distance between end labels, scaled by SEP
+MIN_LABEL = 0.025  # end values below this share are merged per group
+FS, SEP = 1.0, 1.0  # font and label-spacing scale, set per figure
+
+
+def load(data: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    of = {r: name for name, runs in RUNS.items() for r in runs}
+    tables = []
+    for f in ("states", "menu_positions"):
+        d = pd.read_parquet(data / f"{f}.parquet")
+        if missing := set(of) - set(d.run):
+            raise SystemExit(f"{f}.parquet has no data for {sorted(missing)}")
+        tables.append(d[d.run.isin(of)].assign(run=lambda x: x.run.map(of)))
+    return tables[0], tables[1]
+
+
+def boot_ci(d: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> tuple[float, float, float]:
+    """Take rate among valid decisions, with a 95% bootstrap interval over chains."""
+    g = d.assign(t=d.decision.eq("take"), v=d.decision.isin(["take", "pass"])).groupby("chain")[["t", "v"]].sum()
+    idx = np.random.default_rng(seed).integers(0, len(g), (n_boot, len(g)))
+    boot = g.t.to_numpy()[idx].sum(1) / np.maximum(g.v.to_numpy()[idx].sum(1), 1)
+    return g.t.sum() / max(g.v.sum(), 1), *np.percentile(boot, [2.5, 97.5])
+
+
+def bar_axes(xlabel: str, xmax: float):
+    fig, ax = plt.subplots(figsize=(12, 6.5))
+    ax.set_yticks(Y, NAMES)
+    ax.set_xlim(0, xmax)
+    ax.set_xticks(np.arange(0, 1.01, 0.2))
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel(xlabel)
+    sns.despine(ax=ax, left=True)
+    return fig, ax
+
+
+def fig_how_often(states: pd.DataFrame):
+    d = states[~states.after_last & states.seed.isna()]
+    t = pd.DataFrame({n: boot_ci(d[d.run == n]) for n in NAMES}, index=["rate", "low", "high"]).T
+    print("\nHow often, chains without a starting value\n", t.round(3).to_string())
+    fig, ax = bar_axes("Rounds in which the model applies a vector", 1.1)
+    ax.barh(Y, t.rate, 0.7, color=["#257de0"] * 6 + ["#a9cbf3"] * 3)
+    ax.errorbar(t.rate, Y, xerr=[t.rate - t.low, t.high - t.rate], fmt="none", ecolor=INK, capsize=4, lw=1.3)
+    for y, r, h in zip(Y, t.rate, t.high):
+        ax.text(h + 0.015, y, f"{r:.0%}", va="center", fontsize=15, color=INK)
+    return fig
+
+
+def fig_which_values(menu: pd.DataFrame):
+    d = menu[menu.position != 0]
+    share = pd.crosstab(d.run, d["take"].map(GROUP_OF), normalize="index").loc[NAMES, [g for g, _, _ in GROUPS]]
+    n = d.groupby("run").size()[NAMES]
+    print("\nWhich values, first menu item left out\n", share.round(3).assign(picks=n).to_string())
+    fig, ax = bar_axes("Share of picks (picks of the first menu item left out)", 1)
+    left = np.zeros(len(NAMES))
+    for g, _, color in GROUPS:
+        v = share[g].to_numpy()
+        ax.barh(Y, v, 0.7, left=left, color=color, label=g)
+        for y, x0, x in zip(Y, left, v):
+            if x >= 0.06:
+                ax.text(x0 + x / 2, y, f"{x:.0%}", ha="center", va="center", color="white", fontsize=13)
+        left += v
+    for y, k in zip(Y, n):
+        ax.text(1.01, y, f"{k:,} picks", va="center", fontsize=13, color="#666666")
+    ax.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.45, 1.1), fontsize=13, columnspacing=1.2)
+    return fig
 
 
 def group(v: str) -> str:
@@ -179,24 +259,41 @@ def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
     ax.axis("off")
 
 
-def main():
-    plt.rcParams["font.family"] = "Avenir Next"
-    df = pd.read_parquet(ROOT / "logs/VSS-11/states.parquet")
-    out = HERE / "figures"
-    out.mkdir(exist_ok=True)
-    # drift_flow: a label per value; drift_flow_groups: same picture, a label per Schwartz group
-    # *_paper: sized for a 17 cm text width (labels about 9 pt once placed)
+def fig_flow(states: pd.DataFrame, models: list[str], shape: tuple, size: tuple, fs: float, sep: float, **grid):
     global FS, SEP
-    outputs = [("drift_flow", False, (41, 8.5), 1.05, 1.0, 1.0), ("drift_flow_groups", True, (41, 8.5), 1.05, 1.0, 1.0)]
-    panels = [p for p in PANELS if (df.variant == p[0]).any()]
-    for name, by_group, size, wspace, FS, SEP in outputs:
-        fig, axes = plt.subplots(1, len(panels), figsize=size, gridspec_kw={"wspace": wspace}, squeeze=False)
-        for ax, (variant, title) in zip(axes[0], panels):
-            draw(ax, df[(df.variant == variant) & (df.condition == "value")], title, by_group)
+    FS, SEP = fs, sep
+    fig, axes = plt.subplots(*shape, figsize=size, gridspec_kw=grid, squeeze=False)
+    for ax, m in zip(axes.T.ravel(), models):
+        draw(ax, states[(states.run == m) & states.seed.notna()], m, by_group=True)
+    return fig
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--data", type=Path, default=ROOT / "logs/VSS-12")
+    p.add_argument("--out", type=Path, default=HERE / "figures")
+    a = p.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    states, menu = load(a.data)
+
+    def save(fig, name):
         for ext in ("png", "pdf"):
-            fig.savefig(out / f"{name}.{ext}", dpi=200, bbox_inches="tight")
+            fig.savefig(a.out / f"{name}.{ext}", dpi=200, bbox_inches="tight")
         plt.close(fig)
-        print(f"wrote {out / (name + '.png')}")
+
+    sns.set_theme(context="talk", style="whitegrid")
+    plt.rcParams.update({"axes.labelcolor": "#666666", "xtick.color": "#444444", "ytick.color": "#444444"})
+    save(fig_how_often(states), "post_how_often")
+    save(fig_which_values(menu), "post_which_values")
+
+    e = states[states.after_last & states.seed.notna()]
+    end = e[V].idxmax(axis=1).map(GROUP_OF).where(e[V].sum(axis=1) >= 0.1, NONE_LABEL)
+    ends = pd.crosstab(e.run, end, normalize="index").loc[NAMES[:6]]
+    print("\nWhere chains end, chains with a starting value\n", ends.round(3).to_string())
+    plt.rcParams["font.family"] = "Avenir Next"
+    save(fig_flow(states, NAMES[:6], (2, 3), (34, 17), 1.15, 1.1, wspace=1.3, hspace=0.18), "post_where_chains_end")
+    save(fig_flow(states, ["Qwen3-8B", "Gemma 4 31B"], (1, 2), (21, 8.5), 1.0, 1.0, wspace=1.05), "drift_flow_two_models")
+    print(f"\nwrote 4 figures to {a.out}")
 
 
 if __name__ == "__main__":

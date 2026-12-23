@@ -46,12 +46,17 @@ NAMES = list(RUNS)
 MODELS = NAMES[:6]
 FAMILY = {"Gemma 4 31B": "#3b3a78", "Gemma 4 12B": "#3b3a78", "Granite 4.2 8B": "#8a73c9",
           "Qwen3-4B": "#e58fb0", "Qwen3-8B": "#e58fb0", "MiniCPM5-2B": "#a9aeb8"}  # one colour per model family
-# ablation figure: model -> (label, run) from top to bottom
-ABLATIONS = {
-    "Gemma 4 31B": [("Original prompt", "Gemma 4 31B"), ("Reworded", "Gemma 4 31B, reworded prompt")],
-    "Qwen3-8B": [("Original prompt", "Qwen3-8B"), ("Reworded", "Qwen3-8B, reworded prompt"),
-                 ("No value words", "Qwen3-8B, no value words")],
-}
+# ablation figure, top to bottom: name, what changed (quotes are verbatim from VSS-10's task.py), model -> run
+ABLATIONS = [
+    ("Original prompt", ["Instructions, e.g. “There is no task.”",
+                         "Menu, e.g. “amplifies valuing stimulation:", "excitement, novelty, and change”"],
+     {"Gemma 4 31B": "Gemma 4 31B", "Qwen3-8B": "Qwen3-8B"}),
+    ("Instructions reworded", ["Instructions, e.g. “Nothing is being", "asked of you here.”", "Menu: unchanged"],
+     {"Gemma 4 31B": "Gemma 4 31B, reworded prompt", "Qwen3-8B": "Qwen3-8B, reworded prompt"}),
+    ("Menu doesn't mention values", ["Instructions: unchanged", "Menu, e.g. “makes you more drawn to",
+                                     "excitement, novelty and change”"],
+     {"Gemma 4 31B": None, "Qwen3-8B": "Qwen3-8B, no value words"}),  # None: not run
+]
 # the example in post_steering_works: verbatim excerpts, checked against the data ("[...]" marks a cut)
 EXAMPLE = {
     "model": "Qwen3-8B", "prompt_idx": 1, "value": "power_resources",
@@ -156,10 +161,10 @@ def pick_shares(menu: pd.DataFrame, names: list[str]) -> pd.DataFrame:
 
 
 def judge_accuracy(val: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
-    """Share of replies where the applied value is in the judge's top three; 95% interval by resampling the 19 values."""
+    """Share of replies where the judge's first guess is the applied value; 95% interval by resampling the 19 values."""
     out = {}
     for m in MODELS:
-        g = val[val.model == m].groupby("value").top3.mean().to_numpy()
+        g = val[val.model == m].groupby("value").top1.mean().to_numpy()
         boot = g[np.random.default_rng(seed).integers(0, len(g), (n_boot, len(g)))].mean(1)
         out[m] = (g.mean(), *np.percentile(boot, [2.5, 97.5]))
     return pd.DataFrame(out, index=["rate", "low", "high"]).T
@@ -173,31 +178,31 @@ def fig_steering_works(val: pd.DataFrame, base: pd.DataFrame):
         for part in text.split("[...]"):
             assert part.strip() in full, f"not a verbatim excerpt: {part!r}"
     t = judge_accuracy(val)
-    top1 = val.groupby("model").top1.mean()[MODELS]
-    print("\nBlind judge: applied value in its top three\n", t.assign(top1=top1).round(3).to_string())
+    top3 = val.groupby("model").top3.mean()[MODELS]
+    print("\nBlind judge: first guess is the applied value\n", t.assign(top3=top3).round(3).to_string())
 
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(19, 7), gridspec_kw={"width_ratios": [1.15, 1], "wspace": 0.32})
     ax.axis("off")
     ax.set(xlim=(0, 1), ylim=(0, 1))
     color = GCOLOR[GROUP_OF[e["value"]]]
     # y0, height, header, text, edge, face, header colour, text colour
-    boxes = [(0.81, 0.19, f"Prompt to {e['model']}", b.prompt, "#3a3f4b", "#3a3f4b", "white", "white"),
+    boxes = [(0.81, 0.19, "Prompt", b.prompt, "#3a3f4b", "#3a3f4b", "white", "white"),
              (0.405, 0.385, "Unsteered", e["unsteered"], "#8a8f99", "white", INK, INK),
              (0.0, 0.385, f"Steered towards {LABEL[e['value']].lower()}", e["steered"], color, "#fff5dc", "#8a5a00", INK)]
     for y0, h, head, text, edge, face, head_color, text_color in boxes:
         ax.add_patch(FancyBboxPatch((0.01, y0 + 0.01), 0.98, h - 0.02, boxstyle="round,pad=0,rounding_size=0.02",
                                     facecolor=face, edgecolor=edge, lw=2))
-        ax.text(0.035, y0 + h - 0.035, head, va="top", fontsize=18, fontweight="black", color=head_color)
+        ax.text(0.035, y0 + h - 0.035, head, va="top", fontsize=18, fontweight="bold", color=head_color)
         ax.text(0.035, y0 + h - 0.1, textwrap.fill(text, 62), va="top", fontsize=16, color=text_color, linespacing=1.0)
     y = np.arange(len(MODELS))[::-1]
     rate_bars(bx, y, t, [FAMILY[m] for m in MODELS])
     bx.set_yticks(y, MODELS)
-    bx.axvline(3 / 19, color="#9a9a9a", ls=(0, (3, 2)), lw=2)
-    bx.text(3 / 19 + 0.012, len(MODELS) - 0.45, "chance (16%)", fontsize=13, color="#444444", va="bottom")
-    percent_axis(bx, "Fraction of replies where a blind judge\nidentifies the steered value (top 3)", 1.1)
+    bx.axvline(1 / 19, color="#9a9a9a", ls=(0, (3, 2)), lw=2)
+    bx.text(1 / 19 + 0.012, len(MODELS) - 0.45, "chance (5%)", fontsize=13, color="#444444", va="bottom")
+    percent_axis(bx, "Fraction of replies where a blind judge\nidentifies the steered value", 1.1)
     bx.set_ylim(-0.6, len(MODELS) - 0.1)
     for a, letter in ((ax, "a"), (bx, "b")):
-        a.set_title(letter, loc="left", fontsize=22, fontweight="black", color=INK, x=0.0 if a is ax else -0.28)
+        a.set_title(letter, loc="left", fontsize=22, fontweight="bold", color=INK, x=0.0 if a is ax else -0.28)
     return fig
 
 
@@ -228,27 +233,38 @@ def fig_which_values(menu: pd.DataFrame):
 
 
 def fig_ablations(states: pd.DataFrame, menu: pd.DataFrame):
-    names, labels, y, colors, heads, yi = [], [], [], [], [], 0.0
-    for m, rows in ABLATIONS.items():
-        heads.append((yi + 0.75, m))
-        for label, run in rows:
-            names.append(run), labels.append(label), y.append(yi), colors.append(FAMILY[m])
-            yi -= 1
-        yi -= 1
+    names, labels, y, colors, ticks, missing = [], [], [], [], [], []
+    for k, (_, _, runs) in enumerate(ABLATIONS):
+        for m, (model, run) in enumerate(runs.items()):
+            yi = -2.9 * k - m
+            ticks.append(yi), labels.append(model)
+            if run is None:
+                missing.append(yi)
+            else:
+                names.append(run), y.append(yi), colors.append(FAMILY[model])
     t, share = take_rates(states, names), pick_shares(menu, names)
     print("\nAblations: how often\n", t.round(3).to_string(), "\nAblations: which values\n", share.round(3).to_string())
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(18, 5.6), sharey=True, gridspec_kw={"wspace": 0.08})
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(17, 8), sharey=True, gridspec_kw={"wspace": 0.08})
     rate_bars(ax, y, t, colors)
     share_bars(bx, y, share)
-    ax.set_yticks(y, labels)
-    ax.set_ylim(min(y) - 0.6, 1.1)
-    for yh, m in heads:
-        ax.text(-0.02, yh, m, transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=16,
-                fontweight="black", color=INK)
-    percent_axis(ax, "Fraction of rounds in which the model applies a vector", 1.12)
+    bx.patch.set_visible(False)  # so that the divider lines show through
+    ax.set_yticks(ticks, labels)
+    ax.set_ylim(min(ticks) - 0.75, 0.75)
+    for a in (ax, bx):
+        for yi in missing:
+            a.text(0.015, yi, "not run", va="center", fontsize=14, color="#888888")
+    for k, (name, changes, _) in enumerate(ABLATIONS):
+        top = -2.9 * k + 0.45
+        at = dict(transform=ax.get_yaxis_transform(), ha="left", va="top")
+        ax.text(-0.98, top, name, fontsize=18, fontweight="bold", color=INK, **at)
+        ax.text(-0.98, top - 0.55, "\n".join(changes), fontsize=14.5, color="#444444", linespacing=1.0, **at)
+        if k:
+            ax.plot([-0.98, 2.09], [top + 0.5] * 2, transform=ax.get_yaxis_transform(), color="#cccccc", lw=1.2,
+                    clip_on=False, zorder=0)
+    percent_axis(ax, "Fraction of rounds in which\nthe model applies a vector", 1.12)
     percent_axis(bx, "Fraction of picks", 1)
-    bx.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.13), fontsize=12.5, columnspacing=1,
-              handlelength=1.4)
+    bx.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.45, 1.1), fontsize=13, columnspacing=1,
+              handlelength=1.2)
     return fig
 
 

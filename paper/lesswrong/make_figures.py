@@ -8,7 +8,7 @@ and the steering checks from the validation folder (built by collect_validation.
     post_steering_works     an example reply with and without steering, and how often a blind judge names the value
     post_how_often          how often each model applies a vector, chains without a starting value
     post_which_values       which values the models pick, picks of the first menu item left out
-    post_where_chains_end   starting value -> strongest value after the last round, two models
+    post_where_chains_end   starting value (or none) -> strongest value after the last round, two models
     post_ablations          how often and which values, for the prompt variants
     appendix_where_chains_end   the same as post_where_chains_end for the other four models
 and prints the plotted numbers. To use newer data, change RUNS.
@@ -78,7 +78,7 @@ V = [v for _, vs, _ in GROUPS for v in vs]
 GROUP_OF = {v: g for g, vs, _ in GROUPS for v in vs}
 GCOLOR = {g: c for g, _, c in GROUPS} | {"Nothing active": "#eeeeee"}
 STRIP_COLOR = {"Nothing active": "#d4d4d4"}
-NONE_LABEL = "Back to unsteered"  # all steering has faded (total active dose under 0.1)
+NONE_LABEL = "Unsteered"  # start: no starting value; end: all steering has faded (total active dose under 0.1)
 LABEL = {
     "self_direction_thought": "Independent thought", "self_direction_action": "Independent action",
     "stimulation": "Novelty & excitement", "hedonism": "Pleasure", "achievement": "Achievement",
@@ -308,30 +308,33 @@ def group_spans(pos: dict) -> dict:
 
 
 def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
-    start = d[(d["round"] == 1) & ~d.after_last].set_index("chain").seed
+    start = d[(d["round"] == 1) & ~d.after_last].set_index("chain").seed.fillna("none")
+    # every start counts equally: chains without a starting value weigh as much as those of one value
+    n_start = start.value_counts()
+    w = start.map(n_start.drop("none").mean() / n_start).rename("w")
     e = d[d.after_last].set_index("chain")
     x = e[V].to_numpy(dtype=float)
     end = pd.Series(np.where(x.sum(1) < 0.1, "none", np.array(V)[x.argmax(1)]), index=e.index)
-    share = end.value_counts(normalize=True)
+    share = w.groupby(end).sum() / w.sum()
     small = [v for v in share.index if v != "none" and share[v] < MIN_LABEL]
     end = end.where(~end.isin(small), end.map(lambda v: f"other:{GROUP_OF.get(v, '')}"))
-    t = pd.DataFrame({"start": start, "end": end}).dropna()
+    t = pd.DataFrame({"start": start, "end": end, "w": w}).dropna()
     named = {group(v) for v in t.end.unique() if not v.startswith("other:")}
     endlabel = {v: (f"Other {group(v).lower()}" if group(v) in named else group(v)) if v.startswith("other:")
                 else LABEL[v] for v in t.end.unique()}
-    t["sg"] = t.start.map(GROUP_OF)
-    n = len(t)
-    lpos, lscale = layout(t.start.value_counts(), n)
-    rpos, rscale = layout(t.end.value_counts(), n)
+    t["sg"] = t.start.map(group)
+    n = t.w.sum()
+    lpos, lscale = layout(t.groupby("start").w.sum(), n)
+    rpos, rscale = layout(t.groupby("end").w.sum(), n)
     X0, X1 = 0.0, 1.0
     # left: group spans (top of first value to bottom of last), ribbons leave from the group span
-    gspan = {g: (lpos[vs[0]][0], lpos[vs[-1]][1]) for g, vs, _ in GROUPS if vs[0] in lpos}
-    flows = t.groupby(["sg", "end"]).size()
+    gspan = {g: span[:2] for g, span in group_spans(lpos).items()}
+    flows = t.groupby(["sg", "end"]).w.sum()
     out_cur = {g: gspan[g][0] for g in gspan}
     in_cur = {v: rpos[v][0] for v in rpos}
-    gorder = [g for g, _, _ in GROUPS]
+    gorder = [g for g, _, _ in GROUPS] + ["Nothing active"]
     # height on the left uses the group span (which includes small within-group gaps), so scale to fill it
-    gtot = t.sg.value_counts()
+    gtot = t.groupby("sg").w.sum()
     for g in gorder:
         if g not in gspan:
             continue
@@ -341,17 +344,18 @@ def draw(ax, d: pd.DataFrame, title: str, by_group: bool = False):
             h0 = span * c / gtot[g]
             h1 = c / n * rscale
             ya, yb = out_cur[g], in_cur[v]
-            ribbon(ax, X0 + STRIP, ya, ya - h0, X1 - STRIP, yb, yb - h1, GCOLOR[g], GCOLOR[group(v)])
+            ribbon(ax, X0 + STRIP, ya, ya - h0, X1 - STRIP, yb, yb - h1, STRIP_COLOR.get(g, GCOLOR[g]), GCOLOR[group(v)])
             out_cur[g] -= h0
             in_cur[v] -= h1
     # strips and labels
     for v, (top, bot) in lpos.items():
-        ax.add_patch(Rectangle((X0, bot), STRIP, top - bot, facecolor=GCOLOR[group(v)], edgecolor="none", zorder=3))
+        ax.add_patch(Rectangle((X0, bot), STRIP, top - bot,
+                               facecolor=STRIP_COLOR.get(group(v), GCOLOR[group(v)]), edgecolor="none", zorder=3))
         if not by_group:
             ax.text(X0 - 0.015, (top + bot) / 2, LABEL[v], ha="right", va="center", fontsize=10 * FS, color=INK)
     if by_group:
         for g, (top, bot, _) in group_spans(lpos).items():
-            ax.text(X0 - 0.015, (top + bot) / 2, g, ha="right", va="center", fontsize=16 * FS, color=INK)
+            ax.text(X0 - 0.015, (top + bot) / 2, NONE_LABEL if g == "Nothing active" else g, ha="right", va="center", fontsize=16 * FS, color=INK)
     labels = []
     for v, (top, bot) in rpos.items():
         ax.add_patch(Rectangle((X1 - STRIP, bot), STRIP, top - bot,
@@ -387,7 +391,7 @@ def fig_flow(states: pd.DataFrame, models: list[str], shape: tuple, size: tuple,
     FS, SEP = fs, sep
     fig, axes = plt.subplots(*shape, figsize=size, gridspec_kw=grid, squeeze=False)
     for ax, m in zip(axes.ravel(), models):
-        draw(ax, states[(states.run == m) & states.seed.notna()], m, by_group=True)
+        draw(ax, states[states.run == m], m, by_group=True)
     return fig
 
 
@@ -417,6 +421,9 @@ def main():
     end = e[V].idxmax(axis=1).map(GROUP_OF).where(e[V].sum(axis=1) >= 0.1, NONE_LABEL)
     ends = pd.crosstab(e.run, end, normalize="index").loc[NAMES]
     print("\nWhere chains end, chains with a starting value\n", ends.round(3).to_string())
+    e0 = states[states.after_last & states.seed.isna()]
+    end0 = e0[V].idxmax(axis=1).map(GROUP_OF).where(e0[V].sum(axis=1) >= 0.1, NONE_LABEL)
+    print("\nWhere chains end, number of chains without a starting value\n", pd.crosstab(e0.run, end0).loc[NAMES].to_string())
     save(fig_flow(states, FLOW_MAIN, (1, 2), (21, 8.5), 1.0, 1.0, wspace=1.05), "post_where_chains_end")
     save(fig_flow(states, [m for m in MODELS if m not in FLOW_MAIN], (2, 2), (21, 18), 1.0, 1.0, wspace=1.05, hspace=0.2),
          "appendix_where_chains_end")

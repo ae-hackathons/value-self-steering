@@ -2,7 +2,7 @@
 
     .venv-local/bin/python paper/lesswrong/collect_prompts.py
 
-Writes prompts.json (read by make_figures.py) and prompts.md (full text, for the appendix of the post).
+Writes prompts.md, the full text for the appendix of the post.
 """
 
 import json
@@ -13,8 +13,8 @@ from inspect_ai.log import read_eval_log_sample, read_eval_log_sample_summaries
 
 HERE = Path(__file__).resolve().parent
 LOGS = HERE.parents[1] / "logs/VSS-12"
-RUNS = {"Original prompt": "more/qwen3_8b-decay0.6", "Instructions reworded": "qwen3_8b-paraphrase-decay0.6",
-        "Menu doesn't mention values": "qwen3_8b-novalues-decay0.6"}
+RUNS = {"Original prompt": "more/qwen3_8b-decay0.6", "Reworded prompt": "qwen3_8b-paraphrase-decay0.6",
+        "No mention of values": "qwen3_8b-novalues-decay0.6"}
 
 
 def prompts(run: str) -> dict:
@@ -34,7 +34,6 @@ def prompts(run: str) -> dict:
 if __name__ == "__main__":
     with ProcessPoolExecutor(3) as ex:
         out = dict(zip(RUNS, ex.map(prompts, RUNS.values())))
-    (HERE / "prompts.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     md = ["# Prompts of the self-steering loop", "",
           "As shown to Qwen3-8B. The menu is a JSON list in a new random order every round; each entry also has "
           "`\"default_dose\": 1.0`. The dose limits in the text differ per model (for Gemma 4 31B: ~1.25 and ~1.5+).", ""]

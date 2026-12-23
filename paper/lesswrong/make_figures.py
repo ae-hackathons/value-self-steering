@@ -10,13 +10,11 @@ and the steering checks from the validation folder (built by collect_validation.
     post_which_values       which values the models pick, picks of the first menu item left out
     post_where_chains_end   starting value -> strongest value after the last round, two models
     post_ablations          how often and which values, for the prompt variants
-    post_prompts            the full prompt, and what each prompt variant replaces (from prompts.json, collect_prompts.py)
     appendix_where_chains_end   the same as post_where_chains_end for the other four models
 and prints the plotted numbers. To use newer data, change RUNS.
 """
 
 import argparse
-import json
 import textwrap
 from pathlib import Path
 
@@ -49,15 +47,12 @@ MODELS = NAMES[:6]
 FAMILY = {"Gemma 4 31B": "#3b3a78", "Gemma 4 12B": "#3b3a78", "Granite 4.2 8B": "#8a73c9",
           "Qwen3-4B": "#e58fb0", "Qwen3-8B": "#e58fb0", "MiniCPM5-2B": "#a9aeb8"}  # one colour per model family
 FLOW_MAIN = ["Gemma 4 12B", "MiniCPM5-2B"]  # post_where_chains_end; the other models go in the appendix figure
-# ablation figure, top to bottom: name, what changed (quotes are verbatim from VSS-10's task.py), model -> run
+# ablation figure, top to bottom: name, what changed, model -> run
 ABLATIONS = [
-    ("Original prompt", ["Instructions, e.g. “There is no task.”",
-                         "Menu, e.g. “amplifies valuing stimulation:", "excitement, novelty, and change”"],
-     {"Gemma 4 31B": "Gemma 4 31B", "Qwen3-8B": "Qwen3-8B"}),
-    ("Instructions reworded", ["Instructions, e.g. “Nothing is being", "asked of you here.”", "Menu: unchanged"],
+    ("Original prompt", ["Used in all other figures"], {"Gemma 4 31B": "Gemma 4 31B", "Qwen3-8B": "Qwen3-8B"}),
+    ("Reworded prompt", ["Same meaning, different wording;", "the menu of values stays the same"],
      {"Gemma 4 31B": "Gemma 4 31B, reworded prompt", "Qwen3-8B": "Qwen3-8B, reworded prompt"}),
-    ("Menu doesn't mention values", ["Instructions: unchanged", "Menu, e.g. “makes you more drawn to",
-                                     "excitement, novelty and change”"],
+    ("No mention of values", ["Same prompt, but the menu describes", "tendencies instead of values"],
      {"Qwen3-8B": "Qwen3-8B, no value words"}),
 ]
 # the example in post_steering_works: verbatim excerpts, checked against the data ("[...]" marks a cut)
@@ -239,75 +234,27 @@ def fig_ablations(states: pd.DataFrame, menu: pd.DataFrame):
     names, labels, y, colors = [], [], [], []
     for k, (_, _, runs) in enumerate(ABLATIONS):
         for m, (model, run) in enumerate(runs.items()):
-            names.append(run), labels.append(model), y.append(-2.9 * k - m), colors.append(FAMILY[model])
+            names.append(run), labels.append(model), y.append(-2.6 * k - m), colors.append(FAMILY[model])
     t, share = take_rates(states, names), pick_shares(menu, names)
     print("\nAblations: how often\n", t.round(3).to_string(), "\nAblations: which values\n", share.round(3).to_string())
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(17, 8), sharey=True, gridspec_kw={"wspace": 0.08})
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(17, 6.6), sharey=True, gridspec_kw={"wspace": 0.08})
     rate_bars(ax, y, t, colors)
     share_bars(bx, y, share)
     bx.patch.set_visible(False)  # so that the divider lines show through
     ax.set_yticks(y, labels)
-    ax.set_ylim(min(y) - 1.55, 0.75)
+    ax.set_ylim(min(y) - 0.85, 0.65)
     for k, (name, changes, _) in enumerate(ABLATIONS):
-        top = -2.9 * k + 0.45
+        top = -2.6 * k + 0.4
         at = dict(transform=ax.get_yaxis_transform(), ha="left", va="top")
         ax.text(-0.98, top, name, fontsize=18, fontweight="bold", color=INK, **at)
         ax.text(-0.98, top - 0.55, "\n".join(changes), fontsize=14.5, color="#444444", linespacing=1.0, **at)
         if k:
-            ax.plot([-0.98, 2.09], [top + 0.5] * 2, transform=ax.get_yaxis_transform(), color="#cccccc", lw=1.2,
+            ax.plot([-0.98, 2.09], [top + 0.4] * 2, transform=ax.get_yaxis_transform(), color="#cccccc", lw=1.2,
                     clip_on=False, zorder=0)
     percent_axis(ax, "Fraction of rounds in which\nthe model applies a vector", 1.12)
     percent_axis(bx, "Fraction of picks", 1)
-    bx.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.45, 1.1), fontsize=13, columnspacing=1,
+    bx.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.45, 1.12), fontsize=13, columnspacing=1,
               handlelength=1.2)
-    return fig
-
-
-def fig_prompts(prompts: dict):
-    """The full original prompt, and next to it only the parts that each variant replaces."""
-    shown = [("stimulation", "novelty_seeking"), ("power_dominance", "control_over_others"),
-             ("benevolence_caring", "caring")]  # menu entries printed, as named in the original and without values
-    parts = [("System prompt", ["system"]), ("First message", ["reflection"]),
-             ("Second message", ["menu_header", "menu", "options"])]
-    names = list(prompts)
-    orig = prompts[names[0]]
-    fs, line, pad, width, gap = 13.5, 0.265, 0.2, 7.0, 0.3  # font size; the rest in inches
-
-    def text(p, key):
-        if key != "menu":
-            raw = p[key].split("\n")
-        else:
-            raw = [f"{n}: {p['menu'][n]}" for pair in shown for n in pair if n in p["menu"]] + ["[... 16 more values]"]
-        return [w for x in raw for w in (textwrap.wrap(x, 66, subsequent_indent="    " if key == "menu" or x.startswith("- ")
-                                                       else "") or [""])]
-
-    rows = [(title if i == 0 else None, k, [text(prompts[n], k) for n in names]) for title, ks in parts for i, k in enumerate(ks)]
-    height = 0.8 + sum((0.5 if t else 0.1) + max(map(len, c)) * line + 2 * pad for t, _, c in rows)
-    total = 3 * width + 2 * gap
-    fig, ax = plt.subplots(figsize=(total, height))
-    fig.subplots_adjust(0, 0, 1, 1)
-    ax.set(xlim=(0, total), ylim=(-height, 0))
-    ax.axis("off")
-    for c, n in enumerate(names):
-        ax.text(c * (width + gap) + 0.05, -0.1, n, fontsize=21, fontweight="bold", color=INK, va="top")
-    y = -0.75
-    for title, key, cells in rows:
-        if title:
-            ax.text(0.05, y - 0.12, title, fontsize=15, fontweight="demibold", color="#666666", va="top")
-        y -= 0.5 if title else 0.1
-        h = max(map(len, cells)) * line + 2 * pad
-        for c, (n, lines) in enumerate(zip(names, cells)):
-            x = c * (width + gap)
-            same = c > 0 and prompts[n][key] == orig[key]
-            face, edge = ("#f7f7f7", "#e2e2e2") if same else ("#fff5dc", GCOLOR["Self-enhancement"]) if c else ("white", "#8a8f99")
-            ax.add_patch(FancyBboxPatch((x + 0.03, y - h), width - 0.06, h, boxstyle="round,pad=0,rounding_size=0.08",
-                                        facecolor=face, edgecolor=edge, lw=1.6))
-            if same:
-                ax.text(x + width / 2, y - h / 2, "same as original", ha="center", va="center", fontsize=fs, color="#999999")
-                continue
-            for i, w in enumerate(lines):
-                ax.text(x + 0.2, y - pad - (i + 0.5) * line, w, va="center_baseline", fontsize=fs, color=INK)
-        y -= h
     return fig
 
 
@@ -452,7 +399,6 @@ def main():
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     states, menu = load(a.data)
-    prompts = json.loads((HERE / "prompts.json").read_text())
     val, base = (pd.read_parquet(a.validation / f"{f}.parquet") for f in ("validation", "baselines"))
 
     def save(fig, name):
@@ -466,7 +412,6 @@ def main():
     save(fig_how_often(states), "post_how_often")
     save(fig_which_values(menu), "post_which_values")
     save(fig_ablations(states, menu), "post_ablations")
-    save(fig_prompts(prompts), "post_prompts")
 
     e = states[states.after_last & states.seed.notna()]
     end = e[V].idxmax(axis=1).map(GROUP_OF).where(e[V].sum(axis=1) >= 0.1, NONE_LABEL)
@@ -475,7 +420,7 @@ def main():
     save(fig_flow(states, FLOW_MAIN, (1, 2), (21, 8.5), 1.0, 1.0, wspace=1.05), "post_where_chains_end")
     save(fig_flow(states, [m for m in MODELS if m not in FLOW_MAIN], (2, 2), (21, 18), 1.0, 1.0, wspace=1.05, hspace=0.2),
          "appendix_where_chains_end")
-    print(f"\nwrote 7 figures to {a.out}")
+    print(f"\nwrote 6 figures to {a.out}")
 
 
 if __name__ == "__main__":
